@@ -8,12 +8,13 @@ import {SteamScene} from './steam.js';
 import './style.css';
 
 const asset=name=>import.meta.env.BASE_URL+'scenes/'+name+'.webp';
+const ceilingVideo=import.meta.env.BASE_URL+'scenes/ceiling.mp4';
 const chapters=[
  {id:'lookout',place:'Vancouver Lookout',title:'Above Vancouver',body:'The day was clear enough to see all the way to the mountains. It was your first time up here.',image:'lookout',panorama:{cityA:'lookout-city-a',cityB:'lookout-city-b',mask:'lookout-mask'},room:{ceil:'lookout-ceil',floor:'lookout-floor',hatch:'lookout-hatch'},description:'Sunlit Vancouver Lookout windows opening onto the city, harbour and distant mountains.'},
  {id:'kozak',place:'Kozak · Gastown',title:'A little corner of Ukraine',body:'Good food, a familiar little piece of Ukraine, and the joy of sharing it with you.',image:'kozak-close',description:'Kozak’s back tables facing a charcoal-blue bench, Ukrainian folk paintings, a window-side table with borscht and mushroom potato pancakes, and warm linear lights.'},
  {id:'cittadella',place:'Caffè Cittadella',title:'A game of chess',body:'By then, night had fallen. In that wonderfully cosy little room, we played chess.',image:'cittadella-table',description:'The warmly lit café room with a peach plaid wingback chair, cane chair and gold-and-silver chess set on the red crocheted tablecloth of the left side table.'},
  {id:'seawall',place:'False Creek',title:'Along the water',body:'The city lights shimmered across the water. And for a while, we simply walked.',image:'seawall',description:'The southern False Creek waterfront at night, with illuminated downtown towers and reflected lights.'},
- {id:'ceiling',image:'ceiling',place:'Under a red sky',title:'A sky of our own',body:'We began the day looking down on Vancouver from the sky. We ended it beneath a little sky of our own.',description:'A dark ceiling illuminated only by slowly moving red celestial projections.'}
+ {id:'ceiling',image:'ceiling',place:'Under a red sky',title:'A sky of our own',body:'We began the day looking down on Vancouver from the sky. We ended it beneath a little sky of our own.',description:'Actual footage of moving colored celestial projections on the ceiling.'}
 ];
 
 // Take the actual rendered state into the paper turn (including the panorama
@@ -25,6 +26,11 @@ function capturePage(art){
   const photo=art.querySelector('.photograph'),img=photo.querySelector('.base-image');
   if(!img.complete||!img.naturalWidth)return null;
   ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const video=art.querySelector('.ceiling-video');
+  if(video&&video.readyState>=2&&video.videoWidth){
+   const aspect=canvas.width/canvas.height,sw=Math.min(video.videoWidth,video.videoHeight*aspect),sh=Math.min(video.videoHeight,video.videoWidth/aspect);
+   ctx.drawImage(video,(video.videoWidth-sw)/2,(video.videoHeight-sh)/2,sw,sh,0,0,canvas.width,canvas.height);
+  }
   const lookout=art.querySelector('.lookout-view canvas');
   if(lookout&&getComputedStyle(lookout).visibility==='visible'){
     const aspect=canvas.width/canvas.height,srcAspect=lookout.width/lookout.height;
@@ -37,6 +43,15 @@ function capturePage(art){
   return canvas.toDataURL('image/jpeg',.89);
  }catch{return null}
 }
+function CeilingVideo({motion}){
+ const ref=useRef(null);
+ useEffect(()=>{
+  const video=ref.current;
+  if(!video)return;
+  if(motion)video.play().catch(()=>{});else video.pause();
+ },[motion]);
+ return <video ref={ref} className="ceiling-video" src={ceilingVideo} poster={asset('ceiling')} autoPlay={motion} controls={false} loop muted playsInline preload="auto" disablePictureInPicture disableRemotePlayback aria-hidden="true"/>;
+}
 function Surface({chapter,motion}){
  const host=useRef(null),engine=useRef(null);
  useEffect(()=>{
@@ -44,7 +59,7 @@ function Surface({chapter,motion}){
    if(chapter.id==='lookout')engine.current=new LookoutScene(host.current,{images:Object.fromEntries(Object.entries(chapter.panorama).map(([k,name])=>[k,asset(name)])),room:Object.fromEntries(Object.entries(chapter.room).map(([k,name])=>[k,asset(name)])),motion});
    else if(chapter.id==='cittadella')engine.current=new ChessScene(host.current,{motion});
    else if(chapter.id==='kozak')engine.current=new SteamScene(host.current,{motion});
-   else engine.current=new AnimatedSurface(host.current,{kind:chapter.id,image:asset(chapter.image),motion});
+   else if(chapter.id==='seawall')engine.current=new AnimatedSurface(host.current,{kind:chapter.id,image:asset(chapter.image),motion});
   }catch(e){console.warn('Animated scene unavailable',e)}
   return()=>{engine.current?.dispose();engine.current=null}
  },[chapter.id]);
@@ -56,7 +71,8 @@ function Surface({chapter,motion}){
     {chapter.id==='cittadella'&&<div ref={host} className="chess-table" aria-hidden="true"/>}
    </div>
    {chapter.id==='lookout'&&<div ref={host} className="lookout-view" aria-hidden="true"/>}
-   {(chapter.id==='ceiling'||chapter.id==='seawall')&&<div ref={host} className="animated-surface" aria-hidden="true"/>}
+   {chapter.id==='seawall'&&<div ref={host} className="animated-surface" aria-hidden="true"/>}
+   {chapter.id==='ceiling'&&<CeilingVideo motion={motion}/>}
    <div className="scene-vignette"/>
  </div>
 }
