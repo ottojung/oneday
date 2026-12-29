@@ -45,44 +45,13 @@ void main(){
  gl_FragColor=vec4(c,1.-m.r);
  #include <colorspace_fragment>
 }`;
-// A post leaning out with the glass, its photographed face turned to the room.
-function mullion(a,b,width,depth,face,edge,scene){
- const start=new T.Vector3(...a),end=new T.Vector3(...b),diff=end.clone().sub(start);
- const o=new T.Mesh(new T.BoxGeometry(width,diff.length(),depth),[edge,edge,edge,edge,face,edge]);o.position.copy(start).add(end).multiplyScalar(.5);
- const up=diff.normalize(),side=new T.Vector3(-start.z,0,start.x).normalize(),out=new T.Vector3().crossVectors(side,up);
- o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side,up,out));scene.add(o);
-}
-function disk(radius,y,material,scene){const o=new T.Mesh(new T.CircleGeometry(radius,96),material);o.rotation.x=-Math.PI/2;o.position.y=y;scene.add(o)}
-// A band of wall, seen from inside, showing rows v0..v1 of a photograph.
-function band(rTop,rBottom,top,bottom,material,scene,v0=0,v1=1){
- const g=new T.CylinderGeometry(rTop,rBottom,top-bottom,160,1,true),uv=g.attributes.uv;
- for(let i=0;i<uv.count;i++)uv.setY(i,v0+(v1-v0)*uv.getY(i));
- const o=new T.Mesh(g,material);o.position.y=(top+bottom)/2;scene.add(o);
-}
-function grain(color){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,256,256);let seed=72;for(let i=0;i<4500;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const x=seed%256,y=(seed>>>8)%256;g.fillStyle=i%2?'#ffffff12':'#352c2111';g.fillRect(x,y,2,1);}const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;}
-
 export class LookoutScene{
- constructor(host,{images,frames,motion}){
+ constructor(host,{images,motion}){
   this.host=host;this.motion=motion;this.yaw=azimuth(3560);this.time=0;this.last=performance.now();this.alive=true;this.dirty=true;this.textures=[];
   this.renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));this.renderer.domElement.style.visibility='hidden';host.appendChild(this.renderer.domElement);
   this.scene=new T.Scene();this.scene.background=new T.Color(0x8fbdea);this.camera=new T.PerspectiveCamera(58,1,.1,300);
-  this.deck(frames);this.load(images);
+  this.load(images);
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.resize();this.frame=this.frame.bind(this);this.raf=requestAnimationFrame(this.frame);
- }
- // The window wall is cut from a photo of the Lookout itself: one mullion, one
- // stretch of sill with its heater grille, and the rail above the glass.
- deck(frames){
-  const loader=new T.TextureLoader(),s=this.scene,tint=0xf2e6d6;
-  const photo=(url,repeat)=>{const t=loader.load(url,()=>{this.dirty=true});t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;if(repeat){t.wrapS=T.MirroredRepeatWrapping;t.repeat.x=repeat}this.textures.push(t);return t};
-  const flat=(o)=>new T.MeshBasicMaterial({side:T.DoubleSide,...o});
-  const post=flat({map:photo(frames.post),color:tint}),sill=flat({map:photo(frames.sill,20),color:tint}),head=flat({map:photo(frames.head,10),color:tint}),edge=flat({color:0x34343a});
-  disk(7,2.72,flat({map:grain('#bdb3a6')}),s);disk(5.3,-3.19,flat({map:grain('#38302e')}),s);
-  band(6.85,6.85,2.74,2.42,head,s);
-  band(5.45,5.06,-1.88,-2.08,sill,s,.85,1);band(5.1,5.1,-2.08,-3.2,sill,s,0,.85);
-  for(let i=0;i<20;i++){
-   const a=(i+.5)*TAU/20,c=Math.cos(a),d=Math.sin(a);
-   mullion([5.38*c,-1.92,5.38*d],[6.84*c,2.5,6.84*d],.25,.2,post,edge,s);
-  }
  }
  async load({cityA,cityB,mask,sky}){
   const loader=new T.TextureLoader();
@@ -118,16 +87,14 @@ export class LookoutScene{
  }
  resize(){
   const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight),aspect=w/h;this.renderer.setSize(w,h,false);this.camera.aspect=aspect;
-  this.camera.fov=aspect<1?66:58;this.pitch=aspect<1?-.1:-.055;this.camera.updateProjectionMatrix();this.dirty=true;
+  this.camera.fov=56;this.pitch=-.03;this.camera.updateProjectionMatrix();this.dirty=true;
  }
  setMotion(motion){this.motion=motion;this.last=performance.now();}
  frame(now){
   if(!this.alive)return;const dt=Math.min(.12,(now-this.last)/1000);this.last=now;
   if(this.motion&&this.ready){this.time+=dt;this.yaw=(this.yaw+dt*TAU/84)%TAU;this.dirty=true;}
   if(this.ready&&this.dirty){
-   this.animate();// Stand a little to one side, so the leaning mullions slant as they do up there.
-   const dx=Math.sin(this.yaw),dz=-Math.cos(this.yaw),step=this.camera.aspect<1?1.1:1.9;
-   this.camera.position.set(dz*step,0,-dx*step);this.camera.lookAt(this.camera.position.x+dx,this.pitch,this.camera.position.z+dz);
+   this.animate();this.camera.position.set(0,0,0);this.camera.lookAt(Math.sin(this.yaw),this.pitch,-Math.cos(this.yaw));
    this.renderer.render(this.scene,this.camera);this.renderer.domElement.style.visibility='visible';this.dirty=false;this.host.dataset.heading=((this.yaw/TAU*360+360)%360).toFixed(1);
   }
   this.raf=requestAnimationFrame(this.frame);
