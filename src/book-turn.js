@@ -14,7 +14,7 @@ function deskTexture(){const canvas=document.createElement('canvas');canvas.widt
 export class BookTurnRenderer{
  constructor(host,{from,to,forward,onDone,onError}){
   this.host=host;this.onDone=onDone;this.onError=onError;this.forward=forward;this.alive=true;this.textures=[];this.start=null;
-  this.renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});this.renderer.setPixelRatio(Math.min(1.4,devicePixelRatio||1));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFSoftShadowMap;this.renderer.domElement.style.opacity='0';host.appendChild(this.renderer.domElement);
+  this.renderer=new T.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});this.renderer.setPixelRatio(Math.min(1.4,devicePixelRatio||1));this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFShadowMap;this.renderer.domElement.style.opacity='0';host.appendChild(this.renderer.domElement);
   this.scene=new T.Scene();this.scene.background=new T.Color(0x342921);this.camera=new T.OrthographicCamera(-8,8,5,-5,.1,100);
   this.scene.add(new T.HemisphereLight(0xffebcc,0x80716a,2));const key=new T.DirectionalLight(0xffe7c1,2.4);key.position.set(-7,12,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-11,right:11,top:8,bottom:-8,near:1,far:28});key.shadow.normalBias=.03;this.scene.add(key);
   const ground=plane(this.scene,65,65,0,-.38,0,new T.MeshStandardMaterial({map:deskTexture(),roughness:1}));ground.receiveShadow=true;
@@ -61,7 +61,7 @@ export class BookTurnRenderer{
   const pull=p<.26?smooth(p/.26):p>.74?1-smooth((p-.74)/.26):1;
   // Start and end in the illustrated spread; only the middle shows the book.
   const close=Math.min(H,W/this.aspect)*.995;
-  const far=Math.max(H+4.1,(W+2.8)/this.aspect);
+  const far=Math.max(H+6.2,(W+3.7)/this.aspect);
   const span=mix(close,far,pull);
   this.camera.left=-span*this.aspect/2;this.camera.right=span*this.aspect/2;this.camera.top=span/2;this.camera.bottom=-span/2;
   this.camera.position.set(mix(0,.55,pull),mix(14,12,pull),mix(.001,7.3,pull));this.camera.up.set(0,0,-1);this.camera.lookAt(0,.20,0);this.camera.updateProjectionMatrix();
