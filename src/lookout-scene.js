@@ -40,37 +40,85 @@ void main(){
   // Short horizontal dabs of light that appear and fade, like brush marks.
   float dab=noise(vec2(x/(5.+17.*depth)+drift,ry))*noise(vec2(x/(7.+21.*depth)-drift*1.3,ry*1.27+time*.55));
   float patches=smoothstep(.34,.8,noise(vec2(x/210.+time*.03,y/46.-time*.05)));
-  c+=vec3(1.,.87,.64)*smoothstep(.46,.64,dab)*(.06+.34*patches)*m.g;
+  c+=vec3(1.,.87,.64)*smoothstep(.46,.64,dab)*(.02+.14*patches)*m.g;
  }
  gl_FragColor=vec4(c,1.-m.r);
  #include <colorspace_fragment>
 }`;
+// The room is a ring of leaning windows. We stand just inside the glass, a
+// little turned along it, and are carried round: frames stream past while the
+// city, being far away, only turns. Every surface is painted with strips cut
+// from the book's Lookout drawing.
+const STAND=8.2,SILL=10,HEAD=11.15,LOW=-1.15,HIGH=1.3,FLOOR=-2.4,PANES=36,TURN=110;
+const direction=a=>new T.Vector3(Math.sin(a),0,-Math.cos(a));
+// A post leaning out with the glass, its painted face turned to the room.
+function mullion(a,b,width,depth,materials,scene){
+ const start=new T.Vector3(...a),end=new T.Vector3(...b),diff=end.clone().sub(start);
+ const o=new T.Mesh(new T.BoxGeometry(width,diff.length(),depth),materials);o.position.copy(start).add(end).multiplyScalar(.5);
+ const up=diff.normalize(),side=new T.Vector3(-start.z,0,start.x).normalize(),out=new T.Vector3().crossVectors(side,up);
+ o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side,up,out));scene.add(o);
+}
+function level(object,y,scene){object.rotation.x=-Math.PI/2;object.position.y=y;scene.add(object);return object}
+function hoop(radius,y,width,material,scene){level(new T.Mesh(new T.TorusGeometry(radius,width,10,240),material),y,scene)}
+function band(rTop,rBottom,top,bottom,material,scene){const o=new T.Mesh(new T.CylinderGeometry(rTop,rBottom,top-bottom,PANES*6,1,true),material);o.position.y=(top+bottom)/2;scene.add(o)}
+function gradient(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
+// The clear December sky, matched to the photographs at the horizon.
+const skyTexture=()=>gradient(4,512,g=>{const f=g.createLinearGradient(0,0,0,512);[[0,'#5e93d8'],[.5,'#8db6e6'],[.8,'#bcd5ee'],[.91,'#f1e6da'],[1,'#f3e3d2']].forEach(([p,c])=>f.addColorStop(p,c));g.fillStyle=f;g.fillRect(0,0,4,512)});
+// Faint slanting reflections, one set to a pane.
+const glassTexture=()=>gradient(256,256,g=>{for(const [x,w,a] of [[40,34,.05],[92,8,.07],[190,20,.03]]){const f=g.createLinearGradient(x,0,x+w,0);f.addColorStop(0,'rgba(255,255,255,0)');f.addColorStop(.5,'rgba(255,250,240,'+a+')');f.addColorStop(1,'rgba(255,255,255,0)');g.save();g.transform(1,0,-.35,1,60,0);g.fillStyle=f;g.fillRect(x,0,w,256);g.restore()}});
+
 export class LookoutScene{
- constructor(host,{images,motion}){
+ constructor(host,{images,room,motion}){
   this.host=host;this.motion=motion;this.yaw=azimuth(3560);this.time=0;this.last=performance.now();this.alive=true;this.dirty=true;this.textures=[];
   this.renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));this.renderer.domElement.style.visibility='hidden';host.appendChild(this.renderer.domElement);
   this.scene=new T.Scene();this.scene.background=new T.Color(0x8fbdea);this.camera=new T.PerspectiveCamera(58,1,.1,300);
-  this.load(images);
+  this.city=new T.Group();this.scene.add(this.city);this.deck(room);this.load(images);
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.resize();this.frame=this.frame.bind(this);this.raf=requestAnimationFrame(this.frame);
  }
- async load({cityA,cityB,mask,sky}){
+ deck(room){
+  const loader=new T.TextureLoader(),s=this.scene;
+  const paint=(url,x=1,y=1)=>{const t=loader.load(url,()=>{this.dirty=true});t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.repeat.set(x,y);this.textures.push(t);return t};
+  const flat=o=>new T.MeshBasicMaterial({side:T.DoubleSide,...o});
+  const postMap=paint(room.post),face=flat({map:postMap}),turned=flat({map:postMap,color:0xb4a596}),end=flat({color:0x2b2522}),ink=flat({color:0x241d1a});
+  level(new T.Mesh(new T.CircleGeometry(HEAD,144),flat({map:paint(room.ceil,4,6)})),HIGH+.16,s);
+  level(new T.Mesh(new T.CircleGeometry(SILL+.05,144),flat({map:paint(room.floor,7,7),color:0xd8cfc8})),FLOOR,s);
+  const hatch=flat({map:paint(room.hatch),transparent:true,depthWrite:false});
+  for(let i=0;i<9;i++){const a=i*TAU/9,o=new T.Mesh(new T.PlaneGeometry(2.3,.47),hatch);o.position.copy(direction(a)).multiplyScalar(9.6);o.position.y=HIGH+.15;o.rotation.set(Math.PI/2,0,a);s.add(o)}
+  band(HEAD,HEAD,HIGH+.18,HIGH-.1,flat({color:0x4a3b32}),s);
+  // The panes sit in one unbroken frame, so every post is visibly held at both ends.
+  const metal=flat({color:0x66564b});
+  band(SILL-.04,SILL-.08,LOW+.13,LOW,metal,s);hoop(SILL-.05,LOW+.13,.022,ink,s);
+  hoop(HEAD-.05,HIGH-.09,.05,ink,s);
+  hoop(SILL+.1,LOW+.005,.03,ink,s);
+  band(SILL-.1,SILL-.1,LOW,FLOOR,flat({map:paint(room.sill,PANES*2),color:0xe9dccd}),s);
+  level(new T.Mesh(new T.RingGeometry(SILL-.42,SILL+.14,PANES*6),flat({color:0x7b6f69})),LOW,s);
+  const rail=flat({map:paint(room.rail,28)});hoop(SILL-.43,LOW-.03,.085,rail,s);hoop(SILL-.41,LOW-.14,.02,ink,s);
+  
+  
+  const glass=flat({map:glassTexture(),transparent:true,depthWrite:false});glass.map.wrapS=T.RepeatWrapping;glass.map.repeat.x=PANES;this.textures.push(glass.map);
+  band(HEAD+.02,SILL+.02,HIGH,LOW,glass,s);
+  for(let i=0;i<PANES;i++){
+   const d=direction(i*TAU/PANES);
+   mullion([d.x*(SILL-.03),LOW,d.z*(SILL-.03)],[d.x*(HEAD-.03),HIGH,d.z*(HEAD-.03)],.17,.22,[turned,turned,end,end,face,ink],s);
+  }
+ }
+ async load({cityA,cityB,mask}){
   const loader=new T.TextureLoader();
   try{
-   const [a,b,m,k]=await Promise.all([cityA,cityB,mask,sky].map(url=>loader.loadAsync(url)));
-   if(!this.alive){[a,b,m,k].forEach(t=>t.dispose());return}
-   this.textures.push(a,b,m,k);[a,b,k].forEach(t=>{t.colorSpace=T.SRGBColorSpace});[a,b].forEach(t=>{t.anisotropy=4});m.wrapS=k.wrapS=T.RepeatWrapping;
-   // The sky turns on its own, so the clouds drift behind the towers.
-   this.sky=new T.Mesh(wall(0,1,82,-8,130),new T.MeshBasicMaterial({map:k,side:T.DoubleSide,depthWrite:false}));this.sky.renderOrder=-3;this.scene.add(this.sky);
+   const [a,b,m]=await Promise.all([cityA,cityB,mask].map(url=>loader.loadAsync(url)));
+   if(!this.alive){[a,b,m].forEach(t=>t.dispose());return}
+   this.textures.push(a,b,m);[a,b].forEach(t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=8});m.wrapS=T.RepeatWrapping;
+   this.sky=new T.Mesh(wall(0,1,82,-8,130),new T.MeshBasicMaterial({map:skyTexture(),side:T.DoubleSide,depthWrite:false}));this.sky.renderOrder=-3;this.city.add(this.sky);
    this.time0={value:0};
    [[a,0],[b,.5]].forEach(([texture,start])=>{
     const material=new T.ShaderMaterial({vertexShader,fragmentShader:cityShader,uniforms:{city:{value:texture},mask:{value:m},time:this.time0,start:{value:start}},transparent:true,depthWrite:false,side:T.DoubleSide});
-    const o=new T.Mesh(wall(start,start+.5,height(TOP),height(BOTTOM),R),material);o.renderOrder=-2;this.scene.add(o);
+    const o=new T.Mesh(wall(start,start+.5,height(TOP),height(BOTTOM),R),material);o.renderOrder=-2;this.city.add(o);
    });
    this.steamRising(makePuff());this.ready=true;this.dirty=true;
   }catch(e){if(this.alive)console.warn('Panorama unavailable',e)}
  }
  sprite(texture){
-  const o=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.DoubleSide}));o.renderOrder=-1;o.ratio=texture.image.width/texture.image.height;this.scene.add(o);return o;
+  const o=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.DoubleSide}));o.renderOrder=-1;o.ratio=texture.image.width/texture.image.height;this.city.add(o);return o;
  }
  // Put a sprite on the painting. size is its width in panorama pixels.
  put(o,px,py,size,{flip=1,tilt=0,opacity=1,r=R-2}={}){
@@ -82,19 +130,22 @@ export class LookoutScene{
   this.steam=[[590,905],[1475,800],[1790,945],[2340,935],[2990,820],[5190,860],[5560,890]].flatMap(([x,y],k)=>Array.from({length:4},(_,j)=>({x,y,k,j,o:this.sprite(puff)})));
  }
  animate(){
-  const t=this.time;this.time0.value=t;this.sky.rotation.y=-t*TAU/900;
+  const t=this.time;this.time0.value=t;
   for(const {x,y,k,j,o} of this.steam){const a=(t*.085+j/4+k*.13)%1;this.put(o,x+Math.sin(a*4+k)*6+a*26,y-a*74,15+a*42,{tilt:a*1.2+k,opacity:Math.sin(Math.PI*Math.min(1,a*1.04))*.42});}
  }
  resize(){
   const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight),aspect=w/h;this.renderer.setSize(w,h,false);this.camera.aspect=aspect;
-  this.camera.fov=56;this.pitch=-.03;this.camera.updateProjectionMatrix();this.dirty=true;
+  this.camera.fov=aspect<1?64:56;this.pitch=-.05;this.along=aspect<1?.62:.9;this.camera.updateProjectionMatrix();this.dirty=true;
  }
  setMotion(motion){this.motion=motion;this.last=performance.now();}
  frame(now){
   if(!this.alive)return;const dt=Math.min(.12,(now-this.last)/1000);this.last=now;
-  if(this.motion&&this.ready){this.time+=dt;this.yaw=(this.yaw+dt*TAU/84)%TAU;this.dirty=true;}
+  if(this.motion&&this.ready){this.time+=dt;this.yaw=(this.yaw-dt*TAU/TURN+TAU)%TAU;this.dirty=true;}
   if(this.ready&&this.dirty){
-   this.animate();this.camera.position.set(0,0,0);this.camera.lookAt(Math.sin(this.yaw),this.pitch,-Math.cos(this.yaw));
+   this.animate();
+   // Turned along the glass; the city is carried with us because it is far off.
+   const ahead=direction(this.yaw),eye=direction(this.yaw+this.along).multiplyScalar(STAND);
+   this.camera.position.copy(eye);this.camera.lookAt(eye.x+ahead.x,this.pitch,eye.z+ahead.z);this.city.position.copy(eye);
    this.renderer.render(this.scene,this.camera);this.renderer.domElement.style.visibility='visible';this.dirty=false;this.host.dataset.heading=((this.yaw/TAU*360+360)%360).toFixed(1);
   }
   this.raf=requestAnimationFrame(this.frame);

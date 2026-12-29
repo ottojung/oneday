@@ -41,20 +41,20 @@ a three-dimensional open book, lifts and bends the illustrated paper leaf,
 and zooms into the next chapter. Reduced-motion mode skips the camera move.
 
 The Lookout is a real 360-degree view: 19 photos taken from its deck on a clear
-December afternoon, stitched into one closed panorama and then repainted as an
-illustration. `src/lookout-scene.js` shows it on the inside of a cylinder behind
-a still, drawn window, turning once every 84 seconds. Positions there are in
+December afternoon, stitched into one closed panorama (`lookout-city-*.webp`,
+mostly the photographs, with some colour from a Stable Diffusion repaint).
+`src/lookout-scene.js` shows it beyond a 3D ring of leaning windows painted with
+strips cut from the book's earlier Lookout drawing. The viewer stands inside the
+glass and is carried once round every 110 seconds. Positions there are in
 panorama pixels (6144 across, starting due south). `lookout-mask.webp` marks sky
-(red) and water (green), so clouds drift behind the towers and only the water
-moves. Rooftop steam is drawn in `src/lookout-sprites.js`. The window frames,
-ceiling and railing (`lookout-frame.webp`) are cut out of the book's earlier
-Lookout drawing and stay still while the city turns behind them.
+(red) and water (green), so only the water moves. Rooftop steam is drawn in
+`src/lookout-sprites.js`.
 
 Photo credit: Guilhem Vellut, "Vancouver Lookout @ Harbour Centre" (12 December
 2011), CC BY 2.0, https://commons.wikimedia.org/wiki/Category:Views_from_the_Vancouver_Lookout
 (https://creativecommons.org/licenses/by/2.0/). Stitched, relit and repainted.
-Keep this credit if the book is shared. The repainting was made with Stable
-Diffusion, so small details of the city are invented.
+Keep this credit if the book is shared. Small details of the far hills are
+repainted.
 
 Cittadella uses
 a Three.js wooden chessboard and individually modelled chess pieces, with a

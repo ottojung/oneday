@@ -9,7 +9,7 @@ import './style.css';
 
 const asset=name=>import.meta.env.BASE_URL+'scenes/'+name+'.webp';
 const chapters=[
- {id:'lookout',place:'Vancouver Lookout',title:'Above Vancouver',body:'The day was clear enough to see all the way to the mountains. It was your first time up here.',image:'lookout',panorama:{cityA:'lookout-city-a',cityB:'lookout-city-b',mask:'lookout-mask',sky:'lookout-sky'},frame:'lookout-frame',description:'Sunlit Vancouver Lookout windows opening onto the city, harbour and distant mountains.'},
+ {id:'lookout',place:'Vancouver Lookout',title:'Above Vancouver',body:'The day was clear enough to see all the way to the mountains. It was your first time up here.',image:'lookout',panorama:{cityA:'lookout-city-a',cityB:'lookout-city-b',mask:'lookout-mask'},room:{post:'lookout-post',head:'lookout-head',rail:'lookout-rail',sill:'lookout-sill',ceil:'lookout-ceil',floor:'lookout-floor',hatch:'lookout-hatch'},description:'Sunlit Vancouver Lookout windows opening onto the city, harbour and distant mountains.'},
  {id:'kozak',place:'Kozak · Gastown',title:'A little corner of Ukraine',body:'Good food, a familiar little piece of Ukraine, and the joy of sharing it with you.',image:'kozak-close',description:'Kozak’s actual-style concrete wall, framed Ukrainian folk artwork, plants, warm timber tables and linear lights.'},
  {id:'cittadella',place:'Caffè Cittadella',title:'A game of chess',body:'By then, night had fallen. In that wonderfully cosy little room, we played chess.',image:'cittadella-table',description:'The warmly lit café room with its chandeliers, framed pictures, blue armchairs and chessboard on a red tablecloth.'},
  {id:'seawall',place:'False Creek',title:'Along the water',body:'The city lights shimmered across the water. And for a while, we simply walked.',image:'seawall',description:'The southern False Creek waterfront at night, with illuminated downtown towers and reflected lights.'},
@@ -30,13 +30,7 @@ function capturePage(art){
     const aspect=canvas.width/canvas.height,srcAspect=lookout.width/lookout.height;
     const sw=Math.min(lookout.width,lookout.height*aspect),sh=Math.min(lookout.height,lookout.width/aspect);
     ctx.drawImage(lookout,(lookout.width-sw)/2,(lookout.height-sh)/2,sw,sh,0,0,canvas.width,canvas.height);
-    // The drawn window stays put, placed exactly as it is on screen.
-    const frame=art.querySelector('.window-frame');
-    if(frame?.complete&&frame.naturalWidth){
-      const vw=lookout.clientWidth,vh=lookout.clientHeight,cover=Math.max(vw/frame.naturalWidth,vh/frame.naturalHeight),fw=frame.naturalWidth*cover,fh=frame.naturalHeight*cover;
-      const across=parseFloat(getComputedStyle(frame).objectPosition)/100,k=canvas.width/Math.min(vw,vh*aspect);
-      ctx.drawImage(frame,((vw-fw)*across-(vw-canvas.width/k)/2)*k,((vh-fh)/2-(vh-canvas.height/k)/2)*k,fw*k,fh*k);
-    }
+
   }
   const chess=art.querySelector('.chess-table canvas');
   if(chess){const r=chess.getBoundingClientRect(),p=photo.getBoundingClientRect();ctx.drawImage(chess,(r.left-p.left)/p.width*canvas.width,(r.top-p.top)/p.height*canvas.height,r.width/p.width*canvas.width,r.height/p.height*canvas.height);}
@@ -47,7 +41,7 @@ function Surface({chapter,motion}){
  const host=useRef(null),engine=useRef(null);
  useEffect(()=>{
   try{
-   if(chapter.id==='lookout')engine.current=new LookoutScene(host.current,{images:Object.fromEntries(Object.entries(chapter.panorama).map(([k,name])=>[k,asset(name)])),motion});
+   if(chapter.id==='lookout')engine.current=new LookoutScene(host.current,{images:Object.fromEntries(Object.entries(chapter.panorama).map(([k,name])=>[k,asset(name)])),room:Object.fromEntries(Object.entries(chapter.room).map(([k,name])=>[k,asset(name)])),motion});
    else if(chapter.id==='cittadella')engine.current=new ChessScene(host.current,{motion});
    else if(chapter.id==='kozak')engine.current=new SteamScene(host.current,{motion});
    else engine.current=new AnimatedSurface(host.current,{kind:chapter.id,image:asset(chapter.image),motion});
@@ -62,7 +56,6 @@ function Surface({chapter,motion}){
     {chapter.id==='cittadella'&&<div ref={host} className="chess-table" aria-hidden="true"/>}
    </div>
    {chapter.id==='lookout'&&<div ref={host} className="lookout-view" aria-hidden="true"/>}
-   {chapter.frame&&<img className="window-frame" src={asset(chapter.frame)} alt="" draggable="false"/>}
    {(chapter.id==='ceiling'||chapter.id==='seawall')&&<div ref={host} className="animated-surface" aria-hidden="true"/>}
    <div className="scene-vignette"/>
  </div>
@@ -98,7 +91,7 @@ function App(){
  const pageRef=useRef(0),transitionRef=useRef(false),timer=useRef(null),touch=useRef(null),motionRef=useRef(motion),snapshotRef=useRef(null);
  const finish=()=>{clearTimeout(timer.current);transitionRef.current=false;setOld(null)};
  useEffect(()=>{motionRef.current=motion;if(!motion&&transitionRef.current)finish()},[motion]);
- useEffect(()=>{const images=chapters.flatMap(c=>[c.image,...Object.values(c.panorama||{}),c.frame]).filter(Boolean).map(name=>{const image=new Image();image.src=asset(name);return image});return()=>{clearTimeout(timer.current);images.length=0}},[]);
+ useEffect(()=>{const images=chapters.flatMap(c=>[c.image,...Object.values(c.panorama||{}),...Object.values(c.room||{})]).filter(Boolean).map(name=>{const image=new Image();image.src=asset(name);return image});return()=>{clearTimeout(timer.current);images.length=0}},[]);
  function go(n){
   n=Math.max(0,Math.min(chapters.length-1,n));const from=pageRef.current;
   if(n===from||transitionRef.current)return;
