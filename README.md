@@ -65,3 +65,12 @@ with subtle steam. The page turn captures the live panorama and chess board
 state so the illustration on the page matches the current scene.
 
 Cittadella now reconstructs the left-side seating nook from the date photos: peach plaid wingback, cane chair, fringed lamp, red crocheted tablecloth and a black folding chessboard with gold and silver pieces.
+
+## Sound, words and page turns
+There is no text on the pages, only round buttons. `src/music.js` plays a track
+per page from YouTube (first page: Bensound "Elevator Bossa Nova"; Kozak: the
+track Lemko chose; room: Kupla "Lavender"), keeps the café silent and makes the
+seawall's water and crickets with Web Audio. Sound starts on the first click,
+tap or key. The painted table under the turning book is
+`public/scenes/desk.webp` (made with local Stable Diffusion).
+
