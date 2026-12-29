@@ -1,8 +1,8 @@
 # From One Sky to Another
 
-A private, local-first animated pop-up book about December 28, 2026.
-Built with React, Vite and Three.js. No server, databases, Skrynia APIs,
-analytics, external fonts or remotely hosted assets.
+A private animated, full-screen digital storybook about December 28, 2026.
+React, Vite and Three.js; static assets are bundled locally. No Skrynia
+interfaces, backend, analytics, external fonts or runtime image requests.
 
 ## Development
 
@@ -11,24 +11,27 @@ npm ci
 npm run dev
 ```
 
-Use the displayed local URL. The app supports keyboard arrows, Home/End,
-page buttons and touch swipes. Ambient animation can be paused; the system
-reduced-motion preference is respected.
+Vite serves on port 5173 by default and reloads source changes. Use the
+on-screen arrows, chapter dots, keyboard arrows, Page Up/Down or touch
+swipes to turn pages. Text can be hidden and motion can be disabled.
+The operating system's reduced-motion setting is respected on load.
 
 ```sh
 npm run build
 npm run preview
 ```
 
-The static build is in `dist/`. Vite uses relative asset paths, so the
-build can later be served under a GitHub Pages subdirectory. Nothing is
-deployed by this repository.
+The result is in `dist/`; asset paths are relative for future subdirectory
+hosting. Nothing is deployed automatically.
 
-## Scenes
+## Artwork and memory
 
-The book contains five handcrafted stylized 3D spreads: Vancouver Lookout,
-Kozak, Caffè Cittadella (after dark, based on the supplied interior
-reference), the south shore of False Creek at night, and a crimson
-animated ceiling projection. The room and the waterfront artwork are
-intentionally not depicted. The character clothing and restaurant plates
-are artistic placeholders, not claims about exact appearance or orders.
+Full-screen original generated photographic reconstructions based on
+location references, not photos taken during the date. The actual
+Cittadella room reference was provided by Vitalik. Kozak's architecture
+was referenced from https://vieamaggi.com/food/kozak-ukrainian-restaurant/;
+the Lookout from https://vancouverattractions.com/listings/vancouver-lookout;
+and False Creek's skyline from https://photovancouver.com/photos/yaletown-and-the-cambie-bridge.
+The food and chess positions are illustrative; the specific dishes and
+moves were not supplied. No human characters appear. The last chapter
+shows only abstract animated crimson ceiling light.
