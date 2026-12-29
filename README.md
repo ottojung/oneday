@@ -26,7 +26,7 @@ hosting. Nothing is deployed automatically.
 
 ## Artwork and memory
 
-Full-screen original generated photographic reconstructions based on
+Full-screen, hand-painted storybook illustrations based on
 location references, not photos taken during the date. The actual
 Cittadella room reference was provided by Vitalik. Kozak's architecture
 was referenced from https://vieamaggi.com/food/kozak-ukrainian-restaurant/;
@@ -35,3 +35,7 @@ and False Creek's skyline from https://photovancouver.com/photos/yaletown-and-th
 The food and chess positions are illustrative; the specific dishes and
 moves were not supplied. No human characters appear. The last chapter
 shows only abstract animated crimson ceiling light.
+
+Each chapter has its own animated details. Turning a page pulls back into
+a three-dimensional open book, lifts and bends the illustrated paper leaf,
+and zooms into the next chapter. Reduced-motion mode skips the camera move.

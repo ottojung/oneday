@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {AnimatedSurface} from './surface.js';
+import {BookTurnRenderer} from './book-turn.js';
 import './style.css';
 
 const asset=name=>import.meta.env.BASE_URL+'scenes/'+name+'.webp';
@@ -12,27 +13,41 @@ const chapters=[
  {id:'ceiling',image:'ceiling',place:'Under a red sky',title:'A sky of our own',body:'We began the day looking down on Vancouver from the sky. We ended it beneath a little sky of our own.',description:'A dark ceiling illuminated only by slowly moving red celestial projections.'}
 ];
 
+function SceneDetails({chapter}){
+ if(chapter.id==='lookout')return <><div className="ferry" aria-hidden="true"><i/><b/></div><div className="lookout-glints" aria-hidden="true"/></>;
+ if(chapter.id==='kozak')return <>
+  <img className="detail-image food-left" src={asset(chapter.detail)} alt="" draggable="false"/>
+  <img className="detail-image food-right" src={asset(chapter.detail)} alt="" draggable="false"/>
+  <div className="steam steam-left" aria-hidden="true"><i/><i/><i/></div>
+  <div className="steam steam-right" aria-hidden="true"><i/><i/><i/></div>
+ </>;
+ if(chapter.id==='cittadella')return <>
+  <img className="detail-image chess-board" src={asset(chapter.detail)} alt="" draggable="false"/>
+  <div className="chess-piece" aria-hidden="true"><i/><b/></div>
+  <div className="chandelier-glow glow-first" aria-hidden="true"/><div className="chandelier-glow glow-second" aria-hidden="true"/><div className="chandelier-glow glow-third" aria-hidden="true"/>
+ </>;
+ return null;
+}
 function Surface({chapter,motion}){
  const host=useRef(null),engine=useRef(null);
  useEffect(()=>{
   if(chapter.id!=='ceiling'&&chapter.id!=='seawall')return;
-  try{engine.current=new AnimatedSurface(host.current,{kind:chapter.id,image:chapter.image?asset(chapter.image):null,motion})}catch(e){console.warn('Animated surface unavailable',e)}
+  try{engine.current=new AnimatedSurface(host.current,{kind:chapter.id,image:asset(chapter.image),motion})}catch(e){console.warn('Animated surface unavailable',e)}
   return()=>{engine.current?.dispose();engine.current=null}
  },[chapter.id]);
  useEffect(()=>{engine.current?.setMotion(motion)},[motion]);
  return <div className={'art scene-'+chapter.id} role="img" aria-label={chapter.description}>
    <div className="photograph">
-    {chapter.image&&<img className="base-image" src={asset(chapter.image)} alt="" draggable="false"/>}
-    {chapter.detail&&<img className="detail-image" src={asset(chapter.detail)} alt="" draggable="false"/>}
+    <img className="base-image" src={asset(chapter.image)} alt="" draggable="false"/>
+    <SceneDetails chapter={chapter}/>
    </div>
    {(chapter.id==='ceiling'||chapter.id==='seawall')&&<div ref={host} className="animated-surface" aria-hidden="true"/>}
    <div className="scene-vignette"/>
  </div>
 }
-
-function Page({index,motion,leaving,direction,onEnd}){
+function Page({index,motion,leaving}){
  const ch=chapters[index];
- return <article className={'page chapter-'+ch.id+' '+(leaving?'leaving '+direction:'current')} aria-hidden={leaving||undefined} onAnimationEnd={leaving?onEnd:undefined}>
+ return <article className={'page chapter-'+ch.id+' '+(leaving?'waiting':'current')} aria-hidden={leaving||undefined}>
   <div className="page-front">
    <Surface chapter={ch} motion={motion&&!leaving}/>
    <div className="story">
@@ -40,10 +55,18 @@ function Page({index,motion,leaving,direction,onEnd}){
     <h1>{ch.title}</h1>
     <p>{ch.body}</p>
    </div>
-   {leaving&&<div className="curl-shadow"/>}
   </div>
-  {leaving&&<div className="page-back"/>}
  </article>
+}
+function BookTransition({from,to,direction,onDone}){
+ const host=useRef(null),done=useRef(onDone);done.current=onDone;
+ useEffect(()=>{
+  let renderer;
+  try{renderer=new BookTurnRenderer(host.current,{from:asset(chapters[from].detail||chapters[from].image),to:asset(chapters[to].image),forward:direction==='forward',onDone:()=>done.current(),onError:e=>{console.warn('Book transition unavailable',e);done.current()}});}
+  catch(e){console.warn('Book transition unavailable',e);done.current()}
+  return()=>renderer?.dispose();
+ },[from,to,direction]);
+ return <div ref={host} className="book-transition" aria-hidden="true"/>;
 }
 
 function App(){
@@ -55,15 +78,16 @@ function App(){
  function go(n){
   n=Math.max(0,Math.min(chapters.length-1,n));const from=pageRef.current;
   if(n===from||transitionRef.current)return;
-  if(motionRef.current){transitionRef.current=true;setDirection(n>from?'forward':'backward');setOld(from);timer.current=setTimeout(finish,1200)}
+  if(motionRef.current){transitionRef.current=true;setDirection(n>from?'forward':'backward');setOld(from);timer.current=setTimeout(finish,5200)}
   pageRef.current=n;setPage(n);
  }
  useEffect(()=>{const key=e=>{if(e.altKey||e.ctrlKey||e.metaKey||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;switch(e.key){case 'ArrowRight':case 'PageDown':e.preventDefault();go(pageRef.current+1);break;case 'ArrowLeft':case 'PageUp':e.preventDefault();go(pageRef.current-1);break;case 'Home':e.preventDefault();go(0);break;case 'End':e.preventDefault();go(chapters.length-1);break;case 'Escape':setQuiet(false);break}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
  const down=e=>{if(e.target.closest('button'))return;touch.current={x:e.clientX,y:e.clientY}};
  const up=e=>{if(!touch.current)return;const dx=e.clientX-touch.current.x,dy=e.clientY-touch.current.y;touch.current=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)go(pageRef.current+(dx<0?1:-1))};
  const views=[page,...(old!==null?[old]:[])];
- return <main className={'experience '+(motion?'motion-on':'motion-off')+(quiet?' quiet':'')} onPointerDown={down} onPointerUp={up} onPointerCancel={()=>touch.current=null}>
-  <div className="pages">{views.map(index=><Page key={index} index={index} motion={motion} leaving={index===old} direction={direction} onEnd={e=>{if(e.target===e.currentTarget)finish()}}/>)}</div>
+ return <main className={'experience '+(motion?'motion-on':'motion-off')+(quiet?' quiet':'')+(old!==null?' turning':'')} onPointerDown={down} onPointerUp={up} onPointerCancel={()=>touch.current=null}>
+  <div className="pages">{views.map(index=><Page key={index} index={index} motion={motion&&old===null} leaving={index===old}/>)}</div>
+  {old!==null&&<BookTransition from={old} to={page} direction={direction} onDone={finish}/>}
   <header className="topbar">
    <div className="book-title"><span>From One Sky to Another</span><small>December 28, 2026</small></div>
    <div className="top-actions"><button type="button" className="icon-button" aria-label={quiet?'Show story text':'Hide story text'} aria-pressed={quiet} onClick={()=>setQuiet(q=>!q)} title={quiet?'Show text':'Hide text'}>{quiet?'Show text':'Hide text'}</button><button type="button" className="icon-button" aria-label={motion?'Pause animation':'Resume animation'} aria-pressed={!motion} onClick={()=>setMotion(m=>!m)} title={motion?'Pause animation':'Resume animation'}>{motion?'Ⅱ':'▷'}</button></div>

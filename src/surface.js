@@ -11,14 +11,14 @@ void main(){
  float screenAspect=resolution.x/resolution.y;
  float imageAspect=imageSize.x/imageSize.y;
  vec2 scale=screenAspect>imageAspect?vec2(1.,imageAspect/screenAspect):vec2(screenAspect/imageAspect,1.);
- vec2 p=(vUv-.5)*scale*.94;
+ vec2 p=(vUv-.5)*scale*.86;
  float angle=.035*sin(time*.075);
  p=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*p;
- float t=time*.19;
- vec2 shift=vec2(.018*sin(p.y*7.+t)+.011*sin(p.x*13.-t*.62),.014*sin(p.x*8.-t*.8)+.009*cos(p.y*12.+t));
+ float t=time*.38;
+ vec2 shift=vec2(.044*sin(p.y*7.+t)+.020*sin(p.x*13.-t*.62),.034*sin(p.x*8.-t*.8)+.021*cos(p.y*12.+t));
  vec2 uv=p+.5+shift;
  vec4 col=texture2D(photo,clamp(uv,.001,.999));
- float breath=.94+.06*sin(time*.27+uv.x*7.+uv.y*4.);
+ float breath=.92+.08*sin(time*.48+uv.x*7.+uv.y*4.);
  gl_FragColor=vec4(col.rgb*breath,1.);
  #include <colorspace_fragment>
 }`;
@@ -36,9 +36,10 @@ void main(){
  // Keep the city and the path absolutely still; only bend the reflected light in the water.
  float shoreline=.16+.80*pow(clamp(1.-uv.y/.49,0.,1.),1.0);
  float mask=smoothstep(shoreline,shoreline+.055,uv.x)*(1.-smoothstep(.43,.49,uv.y));
- float xwave=sin(uv.y*160.+time*1.9+sin(uv.x*32.-time*.58))*.0014;
- float yWave=sin(uv.x*85.+time*.9+uv.y*30.)*.00042;
+ float xwave=sin(uv.y*160.+time*1.9+sin(uv.x*32.-time*.58))*.0052;
+ float yWave=sin(uv.x*85.+time*.9+uv.y*30.)*.0015;
  vec4 col=texture2D(photo,uv+vec2(xwave,yWave)*mask);
+ float glimmer=sin(uv.y*86.+time*3.+sin(uv.x*41.))*sin(uv.x*105.-time*.7);col.rgb*=1.+mask*.065*glimmer;
  gl_FragColor=col;
  #include <colorspace_fragment>
 }`;
