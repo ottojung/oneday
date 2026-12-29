@@ -17,7 +17,9 @@
 @media(max-height:460px) and (min-width:701px){.topbar{padding-top:16px}.story{bottom:25px;max-width:60vw}.story h1{font-size:42px}.story p{font-size:15px}.navigation{bottom:18px}}
 @media(min-width:701px) and (min-height:461px){.chapter-kozak .story{bottom:23vh;max-width:540px}.chapter-kozak .story h1{font-size:clamp(36px,3.9vw,60px)}.chapter-kozak .story p{max-width:470px}}
 
-.experience:has(.book-transition.reveal-next) .waiting{visibility:hidden}
+/* Opacity, not just visibility: the scenes' canvases set themselves visible, so
+   visibility alone left the previous page's canvas showing as the book faded. */
+.experience:has(.book-transition.reveal-next) .waiting{visibility:hidden;opacity:0}
 
 /* Deco scenery now stays still while actual scene geometry supplies motion. */
 .scene-lookout .photograph,.scene-kozak .photograph,.scene-cittadella .photograph{transform:translate(-50%,-50%);animation:none!important}
