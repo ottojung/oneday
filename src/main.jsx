@@ -31,7 +31,7 @@ function capturePage(art){
    const aspect=canvas.width/canvas.height,sw=Math.min(video.videoWidth,video.videoHeight*aspect),sh=Math.min(video.videoHeight,video.videoWidth/aspect);
    ctx.drawImage(video,(video.videoWidth-sw)/2,(video.videoHeight-sh)/2,sw,sh,0,0,canvas.width,canvas.height);
   }
-  const lookout=art.querySelector('.lookout-view canvas');
+  const lookout=art.querySelector('.lookout-view canvas, .animated-surface canvas');
   if(lookout&&getComputedStyle(lookout).visibility==='visible'){
     const aspect=canvas.width/canvas.height,srcAspect=lookout.width/lookout.height;
     const sw=Math.min(lookout.width,lookout.height*aspect),sh=Math.min(lookout.height,lookout.width/aspect);
