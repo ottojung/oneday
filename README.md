@@ -30,9 +30,8 @@ Full-screen, hand-painted storybook illustrations based on
 location references, not photos taken during the date. The actual
 Cittadella room reference was provided by Vitalik. Kozak's architecture
 was referenced from https://vieamaggi.com/food/kozak-ukrainian-restaurant/;
-the Lookout from https://vancouverattractions.com/listings/vancouver-lookout;
 and False Creek's skyline from https://photovancouver.com/photos/yaletown-and-the-cambie-bridge.
-The panorama and food are artistic reconstructions, and the precise moves
+The food is an artistic reconstruction, and the precise moves
 played during the date were not supplied. Cittadella replays a full legal 33-ply
 game from the standard initial position (including castling and checkmate). No human characters appear. The last chapter
 shows only abstract animated crimson ceiling light.
@@ -41,8 +40,22 @@ Each chapter has its own animated details. Turning a page pulls back into
 a three-dimensional open book, lifts and bends the illustrated paper leaf,
 and zooms into the next chapter. Reduced-motion mode skips the camera move.
 
-The Lookout is an actual continuously rotating 360-degree cylindrical
-projection behind a modelled observation-deck window ring. Cittadella uses
+The Lookout is a real 360-degree view: 19 photos taken from its deck on a clear
+December afternoon, stitched into one closed panorama and then repainted as an
+illustration. `src/lookout-scene.js` shows it on the inside of a cylinder behind
+a modelled window ring, turning once every 84 seconds. Positions there are in
+panorama pixels (6144 across, starting due south). `lookout-mask.webp` marks sky
+(red) and water (green), so clouds drift behind the towers and only the water
+moves. The SeaBus, sailboats, floatplane, gulls and steam are drawn in
+`src/lookout-sprites.js`.
+
+Photo credit: Guilhem Vellut, "Vancouver Lookout @ Harbour Centre" (12 December
+2011), CC BY 2.0, https://commons.wikimedia.org/wiki/Category:Views_from_the_Vancouver_Lookout
+(https://creativecommons.org/licenses/by/2.0/). Stitched, relit and repainted.
+Keep this credit if the book is shared. The repainting was made with Stable
+Diffusion, so small details of the city are invented.
+
+Cittadella uses
 a Three.js wooden chessboard and individually modelled chess pieces, with a
 validated game replay (src/chess-game.js). Kozak uses a closer wall composition
 with subtle steam. The page turn captures the live panorama and chess board
