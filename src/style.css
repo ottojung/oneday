@@ -28,3 +28,10 @@
 .scene-kozak .scene-vignette{background:linear-gradient(0deg,#0005,transparent 20%),linear-gradient(180deg,#0006,transparent 17%)}
 @media(min-width:701px){.chapter-cittadella .story{bottom:auto;top:29%;max-width:30vw;text-shadow:0 2px 4px #000,0 1px 15px #000}.chapter-cittadella .story h1{font-size:clamp(32px,3.4vw,57px)}.chapter-kozak .story{bottom:auto;top:15%;max-width:45vw;text-shadow:0 2px 8px #15100b,0 1px 14px #000}.chapter-kozak .story h1{font-size:clamp(29px,3.2vw,54px)}}
 @media(max-width:700px){.chapter-cittadella .story{bottom:auto;top:14%;max-width:95vw}.chapter-cittadella .story h1{font-size:clamp(28px,8vw,42px)}.chess-table{height:42%;max-width:94vw;top:78%}.chapter-kozak .story{bottom:auto;top:13%}.chapter-kozak .story h1{font-size:clamp(28px,8vw,42px)}}
+
+/* Cittadella's chess set sits on the actual left-hand side table. Keep
+   the board coordinates in the artwork, including when mobile crops it. */
+.chess-table{left:27%;top:78.2%;width:38%;height:29%;max-width:none}
+@media(min-width:701px){.chapter-cittadella .story{left:auto;right:5.1vw;top:40%;max-width:29vw;text-align:right}}
+@media(max-aspect-ratio:1/1){.scene-cittadella .photograph{transform:translate(-27%,-50%)!important}}
+@media(max-width:700px){.chess-table{left:27%;top:78.2%;width:38%;height:29%;max-width:none}}

@@ -61,3 +61,5 @@ a Three.js wooden chessboard and individually modelled chess pieces, with a
 validated game replay (src/chess-game.js). Kozak uses a closer wall composition
 with subtle steam. The page turn captures the live panorama and chess board
 state so the illustration on the page matches the current scene.
+
+Cittadella now reconstructs the left-side seating nook from the date photos: peach plaid wingback, cane chair, fringed lamp, red crocheted tablecloth and a black folding chessboard with gold and silver pieces.

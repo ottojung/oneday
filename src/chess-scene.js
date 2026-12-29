@@ -30,29 +30,47 @@ function piece(type,mat){
  }
  return g;
 }
-function woodTexture(light){
- const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
- g.fillStyle=light?'#d6ad73':'#633a27';g.fillRect(0,0,128,128);
- let seed=light?831:186;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
- for(let i=0;i<115;i++){g.strokeStyle=light?'rgba(88,47,26,'+(rand()*.13)+')':'rgba(235,163,91,'+(rand()*.17)+')';g.lineWidth=.3+rand()*1.7;const y=rand()*128;g.beginPath();g.moveTo(0,y);g.bezierCurveTo(40,y+rand()*8,85,y-rand()*5,128,y);g.stroke()}
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;
+// The small folding chess set in the date photos: satin black frame,
+ // pale silver and charcoal squares, coordinate marks and a central seam.
+function boardTexture(){
+ const c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d');
+ const pad=48,s=(1024-pad*2)/8;
+ g.fillStyle='#222323';g.fillRect(0,0,1024,1024);g.strokeStyle='#aaa9a3';g.lineWidth=3;g.strokeRect(pad-5,pad-5,1024-2*pad+10,1024-2*pad+10);
+ for(let row=0;row<8;row++)for(let f=0;f<8;f++){
+  g.fillStyle=(f+7-row)%2?'#c5c6c1':'#232323';g.fillRect(pad+f*s,pad+row*s,s,s);
+ }
+ g.fillStyle='#bcbcb9';g.font='bold 23px sans-serif';g.textAlign='center';g.textBaseline='middle';
+ for(let i=0;i<8;i++){
+  const x=pad+(i+.5)*s;g.fillText(String.fromCharCode(97+i),x,1001);g.save();g.translate(x,23);g.rotate(Math.PI);g.fillText(String.fromCharCode(97+i),0,0);g.restore();
+  const y=pad+(i+.5)*s;g.fillText(String(8-i),22,y);g.fillText(String(8-i),1002,y);
+ }
+ g.strokeStyle='rgba(13,13,13,.67)';g.lineWidth=3;g.beginPath();g.moveTo(512,0);g.lineTo(512,1024);g.stroke();
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t;
+}
+function cafeEnvironment(renderer){
+ const c=document.createElement('canvas');c.width=128;c.height=64;const g=c.getContext('2d');
+ const ambient=g.createLinearGradient(0,0,0,64);ambient.addColorStop(0,'#ceb08a');ambient.addColorStop(.5,'#6b4b35');ambient.addColorStop(1,'#482f27');g.fillStyle=ambient;g.fillRect(0,0,128,64);
+ for(const [x,y,r] of [[25,15,15],[72,11,13],[110,24,18]]){const a=g.createRadialGradient(x,y,1,x,y,r);a.addColorStop(0,'#fff7df');a.addColorStop(.35,'#fae3b3');a.addColorStop(1,'#f5c78b00');g.fillStyle=a;g.fillRect(x-r,y-r,r*2,r*2);}
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.mapping=T.EquirectangularReflectionMapping;
+ const pmrem=new T.PMREMGenerator(renderer),env=pmrem.fromEquirectangular(t);pmrem.dispose();t.dispose();return env;
 }
 const mat=(color)=>new T.MeshStandardMaterial({color,roughness:.68,metalness:0});
 export class ChessScene{
  constructor(host,{motion}){
   this.host=host;this.motion=motion;this.alive=true;this.time=0;this.last=performance.now();this.moveIndex=0;this.frames=buildReplay();this.pieces=initialPieces();this.objects=new Map();this.dirty=true;
   this.renderer=new T.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(1.65,devicePixelRatio||1));this.renderer.setClearColor(0,0);this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFShadowMap;host.appendChild(this.renderer.domElement);
-  this.scene=new T.Scene();this.camera=new T.PerspectiveCamera(36,1,.5,80);
+  this.scene=new T.Scene();
+  this.environment=cafeEnvironment(this.renderer);this.scene.environment=this.environment.texture;this.scene.environmentIntensity=1.05;
+  this.camera=new T.PerspectiveCamera(36,1,.5,80);
   this.scene.add(new T.HemisphereLight(0xffe4b9,0x6c3d32,2.1));const lamp=new T.DirectionalLight(0xffddaa,2.35);lamp.position.set(-4,12,6);lamp.castShadow=true;lamp.shadow.mapSize.set(1024,1024);Object.assign(lamp.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:24});lamp.shadow.normalBias=.025;this.scene.add(lamp);
   const side=new T.DirectionalLight(0xefbc8c,.7);side.position.set(7,4,-6);this.scene.add(side);
-  const rim=mat(0x49291e),edge=mat(0xb08251);
+  const rim=mat(0x202120),edge=mat(0x383b39);
   const shadow=new T.Mesh(new T.PlaneGeometry(13,13),new T.ShadowMaterial({opacity:.27}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.145;shadow.receiveShadow=true;this.scene.add(shadow);
-  mesh(new T.BoxGeometry(8.75,.27,8.75),rim,this.scene,0,0,0);mesh(new T.BoxGeometry(8.60,.065,8.60),edge,this.scene,0,.15,0);
-  const light=new T.MeshStandardMaterial({map:woodTexture(true),roughness:.84}),dark=new T.MeshStandardMaterial({map:woodTexture(false),roughness:.84});
-  const square=new T.BoxGeometry(1,.04,1);
-  for(let r=0;r<8;r++)for(let f=0;f<8;f++)mesh(square,(f+r)%2?light:dark,this.scene,f-3.5,.18,3.5-r);
-  const ivory=mat(0xd8af78),ebony=mat(0x3e281c);
-  for(const p of this.pieces){const obj=piece(p.type,p.color==='w'?ivory:ebony);obj.position.copy(pos(p.file,p.rank));if(p.color==='b')obj.rotation.y=Math.PI;this.scene.add(obj);this.objects.set(p.id,obj);}
+  mesh(new T.BoxGeometry(8.85,.22,8.85),rim,this.scene,0,.035,0);mesh(new T.BoxGeometry(8.70,.045,8.70),edge,this.scene,0,.165,0);
+  const top=mesh(new T.PlaneGeometry(8.82,8.82),new T.MeshStandardMaterial({map:boardTexture(),roughness:.66,metalness:.05}),this.scene,0,.195,0);top.rotation.x=-Math.PI/2;
+  const gold=new T.MeshStandardMaterial({color:0xe4b74b,roughness:.31,metalness:.65});
+  const silver=new T.MeshStandardMaterial({color:0xd4d8d9,roughness:.30,metalness:.67});
+  for(const p of this.pieces){const obj=piece(p.type,p.color==='w'?gold:silver);obj.position.copy(pos(p.file,p.rank));if(p.color==='b')obj.rotation.y=Math.PI;this.scene.add(obj);this.objects.set(p.id,obj);}
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.resize();this.frame=this.frame.bind(this);this.raf=requestAnimationFrame(this.frame);
  }
  resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight),aspect=w/h;this.renderer.setSize(w,h,false);this.camera.aspect=aspect;const fit=Math.max(1,1.25/aspect);this.camera.position.set(0,11.6*fit,13.8*fit);this.camera.lookAt(0,.25,0);this.camera.updateProjectionMatrix();this.dirty=true;}
@@ -83,5 +101,5 @@ export class ChessScene{
   if(this.dirty){this.renderer.render(this.scene,this.camera);this.dirty=false;}
   this.raf=requestAnimationFrame(this.frame)
  }
- dispose(){this.alive=false;cancelAnimationFrame(this.raf);this.observer.disconnect();const geo=new Set(),mats=new Set(),maps=new Set();this.scene.traverse(o=>{if(o.geometry)geo.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map)}});geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());maps.forEach(x=>x.dispose());this.renderer.dispose();this.renderer.domElement.remove();}
+ dispose(){this.alive=false;cancelAnimationFrame(this.raf);this.observer.disconnect();const geo=new Set(),mats=new Set(),maps=new Set();this.scene.traverse(o=>{if(o.geometry)geo.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map)}});geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());maps.forEach(x=>x.dispose());this.environment?.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
 }
