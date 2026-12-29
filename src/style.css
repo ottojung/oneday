@@ -41,3 +41,15 @@
    set the caption on the empty right-hand bench rather than the folk art. */
 @media(max-aspect-ratio:1/1){.scene-kozak .photograph{transform:translate(-31%,-50%)!important}}
 @media(min-width:701px){.chapter-kozak .story{left:auto;right:5.1vw;top:49%;max-width:40vw;text-align:right}}
+
+/* No words on the pages: only round buttons, all one size. Arrows are drawn
+   on the two page-turn buttons alone. */
+.scene-vignette{display:none}
+.navigation{gap:10px}
+.navigation button{width:40px;height:40px;min-width:0;padding:0;border-radius:50%;border:1px solid #faf1db80;background:#1714128c;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center}
+.navigation .arrow{font:20px/1 system-ui,sans-serif}
+.navigation button:hover:not(:disabled){background:#e3c6a366}
+.navigation .dot[aria-current=page]{background:#f0e4d9e8;border-color:#fff4de}
+.turning .navigation .dot:disabled{opacity:.6}
+@media(max-width:700px){.navigation{justify-content:center;gap:8px;left:8px;right:8px;bottom:18px}.navigation button{width:38px;height:38px}}
+.music-player{position:fixed;left:-9999px;top:0;width:200px;height:200px;overflow:hidden;pointer-events:none}

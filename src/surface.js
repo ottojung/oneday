@@ -46,7 +46,7 @@ void main(){
 export class AnimatedSurface{
  constructor(host,{kind,image,motion}){
   this.host=host;this.kind=kind;this.motion=motion;this.dirty=true;this.time=0;this.live=true;
-  this.renderer=new T.WebGLRenderer({antialias:false,alpha:false,powerPreference:'low-power'});this.renderer.setPixelRatio(Math.min(1.3,devicePixelRatio||1));this.renderer.outputColorSpace=T.SRGBColorSpace;
+  this.renderer=new T.WebGLRenderer({antialias:false,alpha:false,preserveDrawingBuffer:true,powerPreference:'low-power'});this.renderer.setPixelRatio(Math.min(1.3,devicePixelRatio||1));this.renderer.outputColorSpace=T.SRGBColorSpace;
   this.renderer.domElement.style.visibility=image?'hidden':'visible';host.appendChild(this.renderer.domElement);
   this.scene=new T.Scene();this.camera=new T.Camera();this.uniforms={time:{value:0},resolution:{value:new T.Vector2(1,1)},photo:{value:null},imageSize:{value:new T.Vector2(1,1)}};
   this.material=new T.ShaderMaterial({uniforms:this.uniforms,vertexShader,fragmentShader:kind==='ceiling'?ceilingShader:waterShader,depthTest:false,depthWrite:false});
