@@ -11,7 +11,7 @@ export function makeSea(ctx,out){
  // One little wave: it gathers slowly, touches, and drains away more slowly still.
  return function lap(at=ctx.currentTime+.05){
   const w=noise('lowpass',380),peak=.035+Math.random()*.03,rise=1.3+Math.random()*.8,fall=2.4+Math.random()*1.4;
-  w.f.frequency.setValueAtTime(320,at);w.f.frequency.linearRampToValueAtTime(700+Math.random()*350,at+rise);w.f.frequency.linearRampToValueAtTime(300,at+rise+fall);
+  w.f.frequency.setValueAtTime(320,at);w.f.frequency.linearRampToValueAtTime(1000+Math.random()*500,at+rise);w.f.frequency.linearRampToValueAtTime(300,at+rise+fall);
   w.g.gain.setValueAtTime(0,at);w.g.gain.linearRampToValueAtTime(peak,at+rise);w.g.gain.setTargetAtTime(0,at+rise,fall/3);
   w.src.start(at,Math.random()*8);w.src.stop(at+rise+fall*1.6);
   return rise+fall*(.6+Math.random()*.9);

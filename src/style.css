@@ -58,3 +58,7 @@
 .music-player{position:fixed;left:0;top:0;width:200px;height:200px;overflow:hidden;pointer-events:none;z-index:-1}
 /* Actual silent ceiling footage, with no native playback controls. */
 .ceiling-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none;display:block;background:#0c0205}
+/* Only while a browser is holding the music back: unseen, above the page, clear
+   of the buttons along the bottom. */
+.music-player.needs-tap{width:100%;height:calc(100% - 110px);z-index:3;opacity:.001;pointer-events:auto;cursor:pointer}
+.music-player.needs-tap iframe{width:100%;height:100%}
