@@ -124,7 +124,12 @@ function App(){
  }
  useEffect(()=>{const key=e=>{if(e.altKey||e.ctrlKey||e.metaKey||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;switch(e.key){case 'ArrowRight':case 'PageDown':e.preventDefault();go(pageRef.current+1);break;case 'ArrowLeft':case 'PageUp':e.preventDefault();go(pageRef.current-1);break;case 'Home':e.preventDefault();go(0);break;case 'End':e.preventDefault();go(chapters.length-1);break}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
  useEffect(initMusic,[]);
- useEffect(()=>{playPage(chapters[page].id)},[page]);
+ // Silence while the book turns; the new page's sound begins 0.3 s after it settles.
+ useEffect(()=>{
+  if(old!==null){playPage(null);return}
+  const wait=setTimeout(()=>playPage(chapters[page].id),300);
+  return()=>clearTimeout(wait);
+ },[page,old]);
  const down=e=>{if(e.target.closest('button'))return;touch.current={x:e.clientX,y:e.clientY}};
  const up=e=>{if(!touch.current)return;const dx=e.clientX-touch.current.x,dy=e.clientY-touch.current.y;touch.current=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)go(pageRef.current+(dx<0?1:-1))};
  const views=[page,...(old!==null?[old]:[])];

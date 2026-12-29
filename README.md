@@ -67,10 +67,12 @@ state so the illustration on the page matches the current scene.
 Cittadella now reconstructs the left-side seating nook from the date photos: peach plaid wingback, cane chair, fringed lamp, red crocheted tablecloth and a black folding chessboard with gold and silver pieces.
 
 ## Sound, words and page turns
-There is no text on the pages, only round buttons. `src/music.js` plays a track
-per page from YouTube (first page: Bensound "Elevator Bossa Nova"; Kozak: the
-track Lemko chose; room: Kupla "Lavender"), keeps the café silent and makes the
-seawall's water and crickets with Web Audio. Sound starts on the first click,
-tap or key. The painted table under the turning book is
+There is no text on the pages, only round buttons. `src/music.js` handles sound:
+the first page plays "Local Forecast - Elevator" by Kevin MacLeod
+(incompetech.com, licensed CC BY 4.0, keep this credit) from
+`public/music/`; Kozak and Kupla's "Lavender" stream from YouTube; the café is
+silent; `src/sea.js` makes the seawall's quiet water. A page's sound begins
+0.3 s after the turn ends and rises over 11 s, after the first click, tap or key.
+The painted table under the turning book is
 `public/scenes/desk.webp` (made with local Stable Diffusion).
 

@@ -1,13 +1,26 @@
+import {makeSea} from './sea.js';
 // Music for each page, without any controls. Browsers only allow sound after the
 // reader has touched the page, so it starts with the first click, tap or key.
-const YT={lookout:'cw11meDvtLw',kozak:'Yh6JxuDijpo',ceiling:'zrkGUCVsDrA'};
-// lookout: Bensound, "Elevator Bossa Nova"; ceiling: Kupla, "Lavender". The café
-// is silent and the seawall walk is made here from noise, not streamed.
-const LOUD={lookout:28,kozak:40,ceiling:45};
-const FADE_IN=5,FADE_OUT=3.5;
-let current=null,unlocked=false,api=null,sea=null,timer=null;
-const tracks={};
+// lookout: Kevin MacLeod, "Local Forecast - Elevator" (CC BY 4.0, served here);
+// kozak and ceiling ("Lavender", Kupla) stream from YouTube; the café is silent;
+// the seawall's water is made in sea.js.
+const YT={kozak:'Yh6JxuDijpo',ceiling:'zrkGUCVsDrA'};
+const LOUD={lookout:.45,kozak:40,seawall:.5,ceiling:45};
+const FADE_IN=11,FADE_OUT=2.4,TICK=.1;
+const sources={};
+let current=null,unlocked=false,ctx=null,api=null,timer=null;
 
+function gain(){const g=ctx.createGain();g.gain.value=0;g.connect(ctx.destination);return g}
+// Sources made here need no network beyond this site, and work wherever sound does.
+function local(){
+ const Ctx=window.AudioContext||window.webkitAudioContext;if(ctx||!Ctx)return;ctx=new Ctx();
+ const audio=new Audio(import.meta.env.BASE_URL+'music/elevator.mp3');audio.loop=true;audio.preload='auto';
+ const music=gain();ctx.createMediaElementSource(audio).connect(music);
+ sources.lookout={level:0,set:v=>{music.gain.value=v*LOUD.lookout},start:()=>{if(audio.paused)audio.play().catch(()=>{})},stop:()=>audio.pause()};
+ const water=gain(),lap=makeSea(ctx,water);let next=null;
+ const waves=()=>{next=setTimeout(waves,lap()*1000)};
+ sources.seawall={level:0,set:v=>{water.gain.value=v*LOUD.seawall},start:()=>{if(!next)waves()},stop:()=>{clearTimeout(next);next=null}};
+}
 function youtube(){
  return api||=new Promise((resolve,reject)=>{
   if(window.YT?.Player)return resolve(window.YT);
@@ -18,66 +31,42 @@ function youtube(){
 function load(){
  youtube().then(Y=>{
   for(const [id,videoId] of Object.entries(YT)){
-   if(tracks[id])continue;
+   if(sources[id])continue;
    const box=document.createElement('div'),slot=document.createElement('div');box.className='music-player';box.setAttribute('aria-hidden','true');box.append(slot);document.body.append(box);
-   const track=tracks[id]={volume:0,ready:false};
-   track.player=new Y.Player(slot,{videoId,width:200,height:200,playerVars:{controls:0,disablekb:1,playsinline:1},events:{
-    onReady:()=>{track.ready=true;track.player.setVolume(0);apply()},
-    onStateChange:e=>{if(e.data===Y.PlayerState.ENDED){track.player.seekTo(0);track.player.playVideo()}}
+   let ready=false;
+   const source=sources[id]={level:0,set:v=>ready&&player.setVolume(Math.round(v*LOUD[id])),start:()=>ready&&player.getPlayerState()!==1&&player.playVideo(),stop:()=>ready&&player.pauseVideo()};
+   const player=new Y.Player(slot,{videoId,width:200,height:200,playerVars:{controls:0,disablekb:1,playsinline:1},events:{
+    onReady:()=>{ready=true;player.setVolume(0);apply()},
+    onError:e=>console.warn('YouTube would not play',id,e.data),
+    onStateChange:e=>{if(e.data===Y.PlayerState.ENDED){player.seekTo(0);player.playVideo()}}
    }});
+   source.player=player;
   }
  }).catch(e=>console.warn('Music unavailable',e));
 }
-
-// Quiet water against the wall at night: slow swells of soft noise and a few crickets.
-function makeSea(){
- const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return null;
- const ctx=new Ctx(),out=ctx.createGain();out.gain.value=0;out.connect(ctx.destination);
- const buffer=ctx.createBuffer(1,ctx.sampleRate*8,ctx.sampleRate),data=buffer.getChannelData(0);
- let last=0;for(let i=0;i<data.length;i++){last=(last+.02*(Math.random()*2-1))/1.02;data[i]=last*3.2}
- const layer=(type,freq,level,period,depth)=>{
-  const src=ctx.createBufferSource();src.buffer=buffer;src.loop=true;const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=ctx.createGain();g.gain.value=level;
-  const lfo=ctx.createOscillator(),amt=ctx.createGain();lfo.frequency.value=1/period;amt.gain.value=level*depth;lfo.connect(amt).connect(g.gain);lfo.start();
-  src.connect(f).connect(g).connect(out);src.start(0,Math.random()*7);
- };
- layer('lowpass',420,.5,9.5,.75);layer('lowpass',900,.16,6.7,.9);layer('bandpass',2400,.035,9.5,.95);
- let next=0;
- const chirp=()=>{
-  if(out.gain.value>.01){let t=ctx.currentTime+.05;for(let i=0;i<3;i++,t+=.055){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=4300;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.012,t+.008);g.gain.linearRampToValueAtTime(0,t+.035);o.connect(g).connect(out);o.start(t);o.stop(t+.04)}}
-  next=setTimeout(chirp,1400+Math.random()*2600);
- };
- chirp();
- return {ctx,fade(to,seconds){ctx.resume();const t=ctx.currentTime;out.gain.cancelScheduledValues(t);out.gain.setValueAtTime(out.gain.value,t);out.gain.linearRampToValueAtTime(to,t+seconds)}};
-}
-
+// level runs from 0 to 1; squaring it makes the rise begin almost unheard.
 function step(){
  let busy=false;
- for(const [id,t] of Object.entries(tracks)){
-  if(!t.ready)continue;
-  const goal=unlocked&&id===current?LOUD[id]:0;
-  if(t.volume===goal)continue;
-  const change=LOUD[id]*.1/(goal>t.volume?FADE_IN:FADE_OUT);
-  t.volume=goal>t.volume?Math.min(goal,t.volume+change):Math.max(goal,t.volume-change);
-  t.player.setVolume(Math.round(t.volume));
-  if(t.volume===0)t.player.pauseVideo();
-  if(t.volume!==goal)busy=true;
+ for(const [id,s] of Object.entries(sources)){
+  const goal=unlocked&&id===current?1:0;
+  if(s.level===goal)continue;
+  s.level=goal?Math.min(1,s.level+TICK/FADE_IN):Math.max(0,s.level-TICK/FADE_OUT);
+  s.set(s.level*s.level);
+  if(s.level===0)s.stop();
+  if(s.level!==goal)busy=true;
  }
  if(!busy){clearInterval(timer);timer=null}
 }
 function apply(){
  if(!unlocked)return;
- const t=tracks[current];if(t?.ready)t.player.playVideo();
- if(current==='seawall'){sea||=makeSea();sea?.fade(.55,FADE_IN)}else sea?.fade(0,FADE_OUT);
- timer||=setInterval(step,100);
+ ctx?.resume();sources[current]?.start();
+ timer||=setInterval(step,TICK*1000);
 }
+// null means no page is showing yet (the book is turning): fade to silence.
 export function playPage(id){if(current===id)return;current=id;apply()}
 export function initMusic(){
  load();
- const unlock=()=>{
-  load();
-  // Repeat on later touches too, in case a browser refused the first attempt.
-  const t=tracks[current],silent=t?.ready&&t.player.getPlayerState()!==1;
-  if(!unlocked||silent||sea?.ctx.state==='suspended'){unlocked=true;apply()}
- };
+ const unlock=()=>{unlocked=true;local();load();apply()};
+ // Every later touch tries again, in case a browser refused the first attempt.
  for(const type of ['pointerup','keydown'])window.addEventListener(type,unlock,true);
 }
