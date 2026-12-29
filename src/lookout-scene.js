@@ -51,12 +51,35 @@ void main(){
 // from the book's Lookout drawing.
 const STAND=8.2,SILL=10,HEAD=11.15,LOW=-1.15,HIGH=1.3,FLOOR=-2.4,PANES=36,TURN=110;
 const direction=a=>new T.Vector3(Math.sin(a),0,-Math.cos(a));
-// A post leaning out with the glass, its painted face turned to the room.
-function mullion(a,b,width,depth,materials,scene){
- const start=new T.Vector3(...a),end=new T.Vector3(...b),diff=end.clone().sub(start);
- const o=new T.Mesh(new T.BoxGeometry(width,diff.length(),depth),materials);o.position.copy(start).add(end).multiplyScalar(.5);
+// Painted metalwork: soft stripes of colour across the face, a little paper
+// grain and brush wear, in the manner of the book's earlier Lookout drawing.
+function painted(w,h,stops,{grain=1,across=true,glints=0}={}){
+ return gradient(w,h,g=>{
+  const f=g.createLinearGradient(0,0,across?w:0,across?0:h);stops.forEach(([p,c])=>f.addColorStop(p,c));g.fillStyle=f;g.fillRect(0,0,w,h);
+  let seed=41;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+  for(let i=0;i<w*h/90*grain;i++){const x=rand()*w,y=rand()*h,l=3+rand()*26;g.fillStyle=rand()<.55?'rgba(255,233,190,'+(rand()*.11)+')':'rgba(30,16,8,'+(rand()*.13)+')';g.fillRect(x,y,across?1+rand()*1.6:l,across?l:1+rand()*1.6)}
+  for(let i=0;i<glints;i++){const y=rand()*h,v=g.createRadialGradient(w*.3,y,0,w*.3,y,w*.5);v.addColorStop(0,'rgba(255,246,214,.55)');v.addColorStop(1,'rgba(255,246,214,0)');g.fillStyle=v;g.fillRect(0,y-w,w,w*2)}
+ });
+}
+// A box with its edges inked.
+function inked(w,h,d,materials,ink){
+ const g=new T.BoxGeometry(w,h,d),o=new T.Mesh(g,materials);o.add(new T.LineSegments(new T.EdgesGeometry(g),ink));return o;
+}
+// A post leaning out with the glass: a bronze mullion with a raised brass rib,
+// held in a shoe at the sill and another at the ceiling.
+function mullion(a,b,m,scene){
+ const start=new T.Vector3(...a),end=new T.Vector3(...b),diff=end.clone().sub(start),length=diff.length();
+ const post=new T.Group();post.position.copy(start).add(end).multiplyScalar(.5);
  const up=diff.normalize(),side=new T.Vector3(-start.z,0,start.x).normalize(),out=new T.Vector3().crossVectors(side,up);
- o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side,up,out));scene.add(o);
+ post.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side,up,out));scene.add(post);
+ // The face turned to the room is the box's -z side.
+ const add=(w,h,d,x,y,z,mats)=>{const o=inked(w,h,d,mats,m.ink);o.position.set(x,y,z);post.add(o)};
+ add(.2,length,.18,0,0,.02,[m.side,m.side,m.dark,m.dark,m.face,m.dark]);
+ add(.05,length-.2,.06,0,0,-.095,[m.brass,m.brass,m.dark,m.dark,m.brass,m.dark]);
+ for(const end of [-1,1]){
+  add(.3,.13,.26,0,end*(length/2-.075),-.005,[m.side,m.side,m.brass,m.brass,m.shoe,m.dark]);
+  add(.25,.035,.24,0,end*(length/2-.165),-.01,[m.brass,m.brass,m.brass,m.brass,m.brass,m.brass]);
+ }
 }
 function level(object,y,scene){object.rotation.x=-Math.PI/2;object.position.y=y;scene.add(object);return object}
 function hoop(radius,y,width,material,scene){level(new T.Mesh(new T.TorusGeometry(radius,width,10,240),material),y,scene)}
@@ -78,28 +101,39 @@ export class LookoutScene{
  deck(room){
   const loader=new T.TextureLoader(),s=this.scene;
   const paint=(url,x=1,y=1)=>{const t=loader.load(url,()=>{this.dirty=true});t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.repeat.set(x,y);this.textures.push(t);return t};
+  const made=(t,x=1,y=1)=>{t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(x,y);this.textures.push(t);return t};
   const flat=o=>new T.MeshBasicMaterial({side:T.DoubleSide,...o});
-  const postMap=paint(room.post),face=flat({map:postMap}),turned=flat({map:postMap,color:0xb4a596}),end=flat({color:0x2b2522}),ink=flat({color:0x241d1a});
+  const metal=(stops,options,x,y)=>flat({map:made(painted(128,512,stops,options),x,y)});
+  const bronze=[[0,'#2b1c14'],[.07,'#8a6240'],[.16,'#f3cd84'],[.24,'#9a6c42'],[.46,'#6b4a33'],[.5,'#2f1f17'],[.54,'#7a553a'],[.82,'#8d6645'],[.93,'#d8ac6c'],[1,'#36241a']];
+  const ink=new T.LineBasicMaterial({color:0x2a1a12,transparent:true,opacity:.85});
+  const m={ink,face:metal(bronze,{glints:3}),side:metal([[0,'#3b2a20'],[.5,'#5c432f'],[1,'#33231a']]),dark:flat({color:0x2a1d16}),
+   brass:metal([[0,'#7c5526'],[.35,'#ffe2a0'],[.6,'#c99648'],[1,'#6d4a22']],{glints:4}),shoe:metal([[0,'#4a3323'],[.3,'#c49560'],[.7,'#7d593b'],[1,'#3c291d']])};
+  // Rails run sideways, so their stripes go up and down.
+  const rail=(stops,x,glints=0)=>flat({map:made(painted(256,128,stops,{across:false,glints}),x)});
   level(new T.Mesh(new T.CircleGeometry(HEAD,144),flat({map:paint(room.ceil,4,6)})),HIGH+.16,s);
   level(new T.Mesh(new T.CircleGeometry(SILL+.05,144),flat({map:paint(room.floor,7,7),color:0xd8cfc8})),FLOOR,s);
   const hatch=flat({map:paint(room.hatch),transparent:true,depthWrite:false});
   for(let i=0;i<9;i++){const a=i*TAU/9,o=new T.Mesh(new T.PlaneGeometry(2.3,.47),hatch);o.position.copy(direction(a)).multiplyScalar(9.6);o.position.y=HIGH+.15;o.rotation.set(Math.PI/2,0,a);s.add(o)}
-  band(HEAD,HEAD,HIGH+.18,HIGH-.1,flat({color:0x4a3b32}),s);
-  // The panes sit in one unbroken frame, so every post is visibly held at both ends.
-  const metal=flat({color:0x66564b});
-  band(SILL-.04,SILL-.08,LOW+.13,LOW,metal,s);hoop(SILL-.05,LOW+.13,.022,ink,s);
-  hoop(HEAD-.05,HIGH-.09,.05,ink,s);
-  hoop(SILL+.1,LOW+.005,.03,ink,s);
-  band(SILL-.1,SILL-.1,LOW,FLOOR,flat({map:paint(room.sill,PANES*2),color:0xe9dccd}),s);
-  level(new T.Mesh(new T.RingGeometry(SILL-.42,SILL+.14,PANES*6),flat({color:0x7b6f69})),LOW,s);
-  const rail=flat({map:paint(room.rail,28)});hoop(SILL-.43,LOW-.03,.085,rail,s);hoop(SILL-.41,LOW-.14,.02,ink,s);
-  
-  
+  // Small warm lamps set into the ceiling.
+  const lamp=flat({map:made(gradient(128,128,g=>{const f=g.createRadialGradient(64,64,4,64,64,62);f.addColorStop(0,'#fffdf2');f.addColorStop(.22,'#ffe6ac');f.addColorStop(.3,'rgba(255,205,120,.55)');f.addColorStop(1,'rgba(255,190,100,0)');g.fillStyle=f;g.fillRect(0,0,128,128)})),transparent:true,depthWrite:false});
+  for(let i=0;i<PANES/2;i++){const d=direction((i*2+1)*TAU/PANES).multiplyScalar(10.35);const o=level(new T.Mesh(new T.PlaneGeometry(.62,.62),lamp),HIGH+.14,s);o.position.x=d.x;o.position.z=d.z}
+  const timber=rail([[0,'#4a2f20'],[.18,'#a8743f'],[.3,'#f0c585'],[.45,'#a06b3b'],[.85,'#5f3c26'],[1,'#2c1b12']],36,2);
+  const stone=rail([[0,'#8b7c70'],[.5,'#6f6158'],[1,'#4b403a']],PANES);
+  const panel=rail([[0,'#2f211b'],[.08,'#d0a266'],[.11,'#3a2a22'],[.2,'#6a5248'],[.75,'#4b3a35'],[.9,'#2f231f'],[1,'#1e1613']],PANES);
+  const beam=rail([[0,'#2a1b13'],[.25,'#7a5538'],[.55,'#4a3222'],[.7,'#e0b472'],[.8,'#5a3d28'],[1,'#20140e']],PANES);
+  // The head of the window and the foot it stands on.
+  band(HEAD,HEAD,HIGH+.18,HIGH-.14,beam,s);hoop(HEAD-.05,HIGH+.17,.028,m.brass,s);hoop(HEAD-.06,HIGH-.13,.045,m.dark,s);
+  band(SILL-.04,SILL-.08,LOW+.15,LOW,beam,s);hoop(SILL-.05,LOW+.15,.022,m.brass,s);
+  level(new T.Mesh(new T.RingGeometry(SILL-.42,SILL+.14,PANES*6),stone),LOW,s);
+  // A rounded wooden handrail on little brass brackets.
+  hoop(SILL-.46,LOW+.02,.1,timber,s);hoop(SILL-.43,LOW-.11,.022,m.brass,s);
+  hoop(SILL+.1,LOW+.005,.03,m.dark,s);
+  band(SILL-.1,SILL-.1,LOW,FLOOR,panel,s);
   const glass=flat({map:glassTexture(),transparent:true,depthWrite:false});glass.map.wrapS=T.RepeatWrapping;glass.map.repeat.x=PANES;this.textures.push(glass.map);
   band(HEAD+.02,SILL+.02,HIGH,LOW,glass,s);
   for(let i=0;i<PANES;i++){
    const d=direction(i*TAU/PANES);
-   mullion([d.x*(SILL-.03),LOW,d.z*(SILL-.03)],[d.x*(HEAD-.03),HIGH,d.z*(HEAD-.03)],.17,.22,[turned,turned,end,end,face,ink],s);
+   mullion([d.x*(SILL-.05),LOW,d.z*(SILL-.05)],[d.x*(HEAD-.06),HIGH-.08,d.z*(HEAD-.06)],m,s);
   }
  }
  async load({cityA,cityB,mask}){
