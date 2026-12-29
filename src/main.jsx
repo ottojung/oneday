@@ -9,7 +9,7 @@ const chapters=[
  {id:'kozak',place:'Kozak · Gastown',title:'A little corner of Ukraine',body:'Good food, a familiar little piece of Ukraine, and the joy of sharing it with you.',image:'kozak',detail:'kozak-food',description:'Kozak’s actual-style concrete wall, framed Ukrainian folk artwork, plants, warm timber tables and linear lights.'},
  {id:'cittadella',place:'Caffè Cittadella',title:'A game of chess',body:'By then, night had fallen. In that wonderfully cosy little room, we played chess.',image:'cittadella',detail:'cittadella-move',description:'The warmly lit café room with its chandeliers, framed pictures, blue armchairs and chessboard on a red tablecloth.'},
  {id:'seawall',place:'False Creek',title:'Along the water',body:'The city lights shimmered across the water. And for a while, we simply walked.',image:'seawall',description:'The southern False Creek waterfront at night, with illuminated downtown towers and reflected lights.'},
- {id:'ceiling',place:'Under a red sky',title:'A sky of our own',body:'We began the day looking down on Vancouver from the sky. We ended it beneath a little sky of our own.',description:'A dark ceiling illuminated only by slowly moving red celestial projections.'}
+ {id:'ceiling',image:'ceiling',place:'Under a red sky',title:'A sky of our own',body:'We began the day looking down on Vancouver from the sky. We ended it beneath a little sky of our own.',description:'A dark ceiling illuminated only by slowly moving red celestial projections.'}
 ];
 
 function Surface({chapter,motion}){
