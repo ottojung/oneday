@@ -56,9 +56,11 @@ Photo credit: Guilhem Vellut, "Vancouver Lookout @ Harbour Centre" (12 December
 Keep this credit if the book is shared. Small details of the far hills are
 repainted.
 
-Cittadella uses
-a Three.js wooden chessboard and individually modelled chess pieces, with a
-validated game replay (src/chess-game.js). Kozak uses a closer wall composition
+Cittadella has a playable Three.js chess set (src/chess-scene.js). The reader
+plays gold against js-chess-engine (MIT, github.com/josefjadrny/js-chess-engine,
+level 2) by clicking or dragging pieces; an idle board shows a suggested move as
+a see-through piece, without words. The game is kept while other pages are read.
+Kozak uses a closer wall composition
 with subtle steam. The page turn captures the live panorama and chess board
 state so the illustration on the page matches the current scene.
 

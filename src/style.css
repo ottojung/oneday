@@ -35,3 +35,5 @@
 @media(min-width:701px){.chapter-cittadella .story{left:auto;right:5.1vw;top:40%;max-width:29vw;text-align:right}}
 @media(max-aspect-ratio:1/1){.scene-cittadella .photograph{transform:translate(-27%,-50%)!important}}
 @media(max-width:700px){.chess-table{left:27%;top:78.2%;width:38%;height:29%;max-width:none}}
+
+.current .chess-table{pointer-events:auto}

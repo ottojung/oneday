@@ -1,7 +1,12 @@
 import * as T from 'three';
-import {initialPieces,buildReplay} from './chess-game.js';
+import {Game} from 'js-chess-engine';
 const ease=x=>x*x*(3-2*x);
 const pos=(f,r)=>new T.Vector3(f-3.5,.20,3.5-r);
+const FILES='ABCDEFGH';
+const square=(f,r)=>FILES[f]+(r+1),coords=sq=>[FILES.indexOf(sq[0]),Number(sq[1])-1];
+const place=sq=>pos(...coords(sq));
+// The game is kept while the reader is on other pages.
+let saved=null;
 const profiles={
  p:[[0,0],[.23,0],[.26,.045],[.25,.10],[.17,.14],[.13,.24],[.11,.38],[.18,.41],[.15,.47],[.12,.50],[0,.50]],
  r:[[0,0],[.31,0],[.33,.06],[.30,.14],[.21,.19],[.19,.55],[.30,.60],[.30,.76],[0,.76]],
@@ -13,10 +18,10 @@ const profiles={
 function mesh(geo,mat,parent,x=0,y=0,z=0){
  const o=new T.Mesh(geo,mat);o.castShadow=true;o.receiveShadow=true;o.position.set(x,y,z);parent.add(o);return o;
 }
-function lathe(points,mat,parent){return mesh(new T.LatheGeometry(points.map(([x,y])=>new T.Vector2(x,y)),32),mat,parent);}
+function lathe(points,mat,parent){return mesh(new T.LatheGeometry(points.map(([x,y])=>new T.Vector2(x,y)),64),mat,parent);}
 function piece(type,mat){
  const g=new T.Group();lathe(profiles[type],mat,g);
- const ball=(r,x,y,z)=>mesh(new T.SphereGeometry(r,20,14),mat,g,x,y,z);
+ const ball=(r,x,y,z)=>mesh(new T.SphereGeometry(r,32,24),mat,g,x,y,z);
  if(type==='p')ball(.158,0,.59,0);
  if(type==='r')for(let i=0;i<6;i++){const a=i*Math.PI/3;const m=mesh(new T.BoxGeometry(.17,.16,.16),mat,g,Math.sin(a)*.231,.78,Math.cos(a)*.231);m.rotation.y=a;}
  if(type==='b'){const o=ball(.19,0,.84,0);o.scale.y=1.42;ball(.055,0,1.11,0);}
@@ -54,52 +59,169 @@ function cafeEnvironment(renderer){
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.mapping=T.EquirectangularReflectionMapping;
  const pmrem=new T.PMREMGenerator(renderer),env=pmrem.fromEquirectangular(t);pmrem.dispose();t.dispose();return env;
 }
-const mat=(color)=>new T.MeshStandardMaterial({color,roughness:.68,metalness:0});
+const mat=(color,roughness=.68,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
+// The reader plays gold against js-chess-engine, which has the silver side.
 export class ChessScene{
  constructor(host,{motion}){
-  this.host=host;this.motion=motion;this.alive=true;this.time=0;this.last=performance.now();this.moveIndex=0;this.frames=buildReplay();this.pieces=initialPieces();this.objects=new Map();this.dirty=true;
-  this.renderer=new T.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(1.65,devicePixelRatio||1));this.renderer.setClearColor(0,0);this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFShadowMap;host.appendChild(this.renderer.domElement);
-  this.scene=new T.Scene();
+  this.host=host;this.motion=motion;this.alive=true;this.last=performance.now();this.clock=0;this.idle=0;this.tweens=[];this.objects=new Map();this.selected=null;this.drag=null;this.hint=null;this.dirty=true;
+  this.renderer=new T.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true});
+  // Draw at twice the screen's resolution or more, so edges stay smooth.
+  this.renderer.setPixelRatio(Math.min(2.5,Math.max(2,devicePixelRatio||1)));this.renderer.setClearColor(0,0);this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFShadowMap;host.appendChild(this.renderer.domElement);
+  this.scene=new T.Scene();this.camera=new T.PerspectiveCamera(36,1,.5,80);
   this.environment=cafeEnvironment(this.renderer);this.scene.environment=this.environment.texture;this.scene.environmentIntensity=1.05;
-  this.camera=new T.PerspectiveCamera(36,1,.5,80);
-  this.scene.add(new T.HemisphereLight(0xffe4b9,0x6c3d32,2.1));const lamp=new T.DirectionalLight(0xffddaa,2.35);lamp.position.set(-4,12,6);lamp.castShadow=true;lamp.shadow.mapSize.set(1024,1024);Object.assign(lamp.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:24});lamp.shadow.normalBias=.025;this.scene.add(lamp);
+  this.scene.add(new T.HemisphereLight(0xffe4b9,0x6c3d32,2.1));const lamp=new T.DirectionalLight(0xffddaa,2.35);lamp.position.set(-4,12,6);lamp.castShadow=true;lamp.shadow.mapSize.set(2048,2048);Object.assign(lamp.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:24});lamp.shadow.normalBias=.025;this.scene.add(lamp);
   const side=new T.DirectionalLight(0xefbc8c,.7);side.position.set(7,4,-6);this.scene.add(side);
+  this.buildBoard();
+  this.gold=mat(0xe4b74b,.31,.65);this.silver=mat(0xd4d8d9,.30,.67);
+  this.newGame(saved);
+  this.buildMarks();
+  this.ray=new T.Raycaster();this.plane=new T.Plane(new T.Vector3(0,1,0),-.2);
+  const el=this.renderer.domElement;el.style.touchAction='none';
+  this.down=e=>this.pointerDown(e);this.move=e=>this.pointerMove(e);this.up=e=>this.pointerUp(e);
+  el.addEventListener('pointerdown',this.down);el.addEventListener('pointermove',this.move);el.addEventListener('pointerup',this.up);el.addEventListener('pointercancel',this.up);
+  this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.resize();this.frame=this.frame.bind(this);this.raf=requestAnimationFrame(this.frame);
+ }
+ buildBoard(){
   const rim=mat(0x202120),edge=mat(0x383b39);
   const shadow=new T.Mesh(new T.PlaneGeometry(13,13),new T.ShadowMaterial({opacity:.27}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.145;shadow.receiveShadow=true;this.scene.add(shadow);
   mesh(new T.BoxGeometry(8.85,.22,8.85),rim,this.scene,0,.035,0);mesh(new T.BoxGeometry(8.70,.045,8.70),edge,this.scene,0,.165,0);
-  const top=mesh(new T.PlaneGeometry(8.82,8.82),new T.MeshStandardMaterial({map:boardTexture(),roughness:.66,metalness:.05}),this.scene,0,.195,0);top.rotation.x=-Math.PI/2;
-  const gold=new T.MeshStandardMaterial({color:0xe4b74b,roughness:.31,metalness:.65});
-  const silver=new T.MeshStandardMaterial({color:0xd4d8d9,roughness:.30,metalness:.67});
-  for(const p of this.pieces){const obj=piece(p.type,p.color==='w'?gold:silver);obj.position.copy(pos(p.file,p.rank));if(p.color==='b')obj.rotation.y=Math.PI;this.scene.add(obj);this.objects.set(p.id,obj);}
-  this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.resize();this.frame=this.frame.bind(this);this.raf=requestAnimationFrame(this.frame);
+  const map=boardTexture();map.anisotropy=this.renderer.capabilities.getMaxAnisotropy();
+  const top=mesh(new T.PlaneGeometry(8.82,8.82),new T.MeshStandardMaterial({map,roughness:.66,metalness:.05}),this.scene,0,.195,0);top.rotation.x=-Math.PI/2;
+  this.boardMap=map;
  }
- resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight),aspect=w/h;this.renderer.setSize(w,h,false);this.camera.aspect=aspect;const fit=Math.max(1,1.25/aspect);this.camera.position.set(0,11.6*fit,13.8*fit);this.camera.lookAt(0,.25,0);this.camera.updateProjectionMatrix();this.dirty=true;}
- setMotion(motion){this.motion=motion;this.last=performance.now();}
- setPosition(frame){const current=new Map(frame.pieces.map(p=>[p.id,p]));for(const [id,obj] of this.objects){const p=current.get(id);obj.visible=!!p;if(p){obj.position.copy(pos(p.file,p.rank));obj.scale.setScalar(1)}}}
- reset(){this.setPosition({pieces:this.pieces});this.moveIndex=0;this.time=0;}
- animateMove(m,t){
-  const obj=this.objects.get(m.id),a=pos(...m.from),b=pos(...m.to);
-  const travel=m.castle?Math.min(1,t/.54):m.capture?Math.min(1,t/.94):t;
-  obj.position.lerpVectors(a,b,ease(travel));obj.position.y+=Math.sin(Math.PI*travel)*(m.knight?1.2:.16);
-  if(m.capture){
-   const target=this.objects.get(m.capture),v=Math.max(0,Math.min(1,(t-.28)/.63)),origin=pos(...m.to),off=origin.clone();
-   off.x=origin.x<0?-5.6:5.6;off.z+=.35;target.position.lerpVectors(origin,off,ease(v));target.position.y+=Math.sin(Math.PI*v)*2.1;target.visible=v<.99;
-  }
-  if(m.castle){
-   const rook=this.objects.get(m.castle.id),r=Math.max(0,Math.min(1,(t-.46)/.54));rook.position.lerpVectors(pos(...m.castle.from),pos(...m.castle.to),ease(r));rook.position.y+=Math.sin(Math.PI*r)*1.35;
-  }
+ buildMarks(){
+  const glow=color=>new T.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false});
+  const flat=(geo,mat)=>{const o=new T.Mesh(geo,mat);o.rotation.x=-Math.PI/2;o.position.y=.215;o.visible=false;this.scene.add(o);return o};
+  const ring=new T.RingGeometry(.36,.47,48),dot=new T.CircleGeometry(.23,40);
+  this.fromMark=flat(ring,glow(0xffc93c));this.toMark=flat(ring,glow(0xffc93c));this.checkMark=flat(ring,glow(0xff3b30));
+  this.dots=Array.from({length:28},()=>flat(dot,glow(0xffc93c)));
  }
+ newGame(state){
+  this.game=state?new Game(state):new Game();saved=this.game.exportJson();
+  for(const o of this.objects.values())this.scene.remove(o);this.objects.clear();this.tweens=[];this.selected=null;this.hint=null;this.clearGhost();this.idle=0;this.overFor=0;
+  for(const [sq,letter] of Object.entries(saved.pieces))this.addPiece(sq,letter);
+  this.thinking=saved.turn==='black'?.7:0;this.dirty=true;
+ }
+ addPiece(sq,letter){
+  const white=letter===letter.toUpperCase(),o=piece(letter.toLowerCase(),white?this.gold:this.silver);
+  o.position.copy(place(sq));if(!white)o.rotation.y=Math.PI;o.userData.letter=letter;this.scene.add(o);this.objects.set(sq,o);return o;
+ }
+ tween(obj,to,{arc=.2,time=.5,delay=0,done}={}){this.tweens.push({obj,from:null,to,arc,time:this.motion?time:.001,t:-delay,done});}
+ // Apply a legal move to the engine, then bring the pieces on the table into line with it.
+ play(from,to,dragged){
+  const before=saved.pieces,mover=this.objects.get(from);
+  this.game.move(from,to);saved=this.game.exportJson();const after=saved.pieces;
+  const gone=Object.keys(before).filter(sq=>sq!==from&&(sq===to||!after[sq]));
+  this.objects.delete(from);
+  for(const sq of gone){
+   const victim=this.objects.get(sq);if(!victim)continue;this.objects.delete(sq);
+   // A castling rook moves; anything else that left its square was taken.
+   const king=before[from].toLowerCase()==='k'&&Math.abs(coords(from)[0]-coords(to)[0])===2;
+   const home=king&&Object.keys(after).find(s=>!before[s]&&s!==to&&after[s]===before[sq]);
+   if(home){this.objects.set(home,victim);this.tween(victim,place(home),{arc:1.1,delay:.25});}
+   else this.tween(victim,place(sq).setY(1.6),{arc:.4,delay:.2,time:.35,done:()=>this.scene.remove(victim)});
+  }
+  this.objects.set(to,mover);
+  const knight=before[from].toLowerCase()==='n';
+  this.tween(mover,place(to),{arc:dragged?0:knight?1.2:.2,time:dragged?.12:.55,done:()=>{
+   if(after[to]!==mover.userData.letter){this.scene.remove(mover);this.objects.delete(to);this.addPiece(to,after[to]);}
+  }});
+  this.selected=null;this.hint=null;this.clearGhost();this.idle=0;
+  this.thinking=saved.turn==='black'&&!saved.isFinished?1:0;
+ }
+ reply(){
+  const answer=new Game(saved).ai({level:2}).move,[from,to]=Object.entries(answer)[0];this.play(from,to);
+ }
+ targets(from){return this.game.moves()[from]||[];}
+ point(e){
+  const r=this.renderer.domElement.getBoundingClientRect();
+  this.ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),this.camera);
+ }
+ flatSquare(){
+  const p=this.ray.ray.intersectPlane(this.plane,new T.Vector3());
+  return p&&Math.abs(p.x)<4&&Math.abs(p.z)<4?square(Math.floor(p.x+4),Math.floor(4-p.z)):null;
+ }
+ squareUnder(e){
+  this.point(e);
+  // A tall piece counts as its own square. If it cannot move, the reader meant the square seen past it.
+  const flat=this.flatSquare(),hit=this.ray.intersectObjects([...this.objects.values()],true)[0];
+  if(hit){
+   let o=hit.object;while(o.parent&&o.parent!==this.scene)o=o.parent;
+   for(const [sq,x] of this.objects)if(x===o)return !this.targets(sq).length&&flat&&this.targets(flat).length?flat:sq;
+  }
+  return flat;
+ }
+ pointerDown(e){
+  const sq=this.squareUnder(e);if(!sq)return;
+  e.stopPropagation();this.idle=0;
+  if(saved.isFinished){this.newGame();return}
+  if(saved.turn!=='white'||this.tweens.length)return;
+  if(this.selected){
+   // The flat square, not a tall neighbour in front of it, may be what was meant.
+   const under=this.flatSquare();
+   const goal=this.targets(this.selected).find(t=>t===sq)||this.targets(this.selected).find(t=>t===under);
+   if(goal){this.play(this.selected,goal);return}
+  }
+  this.drop();
+  if(this.targets(sq).length){
+   this.selected=sq;this.hint=null;this.clearGhost();this.drag={sq,x:e.clientX,y:e.clientY,moved:false};
+   this.renderer.domElement.setPointerCapture(e.pointerId);this.objects.get(sq).position.y=.55;
+  }
+  this.dirty=true;
+ }
+ pointerMove(e){
+  if(!this.drag){const sq=this.squareUnder(e);this.renderer.domElement.style.cursor=sq&&saved.turn==='white'&&(this.targets(sq).length||this.selected&&this.targets(this.selected).includes(sq))?'pointer':'default';return}
+  e.stopPropagation();
+  if(Math.hypot(e.clientX-this.drag.x,e.clientY-this.drag.y)>6)this.drag.moved=true;
+  if(this.drag.moved){this.point(e);const p=this.ray.ray.intersectPlane(this.plane,new T.Vector3());if(p){this.objects.get(this.drag.sq).position.set(T.MathUtils.clamp(p.x,-4,4),.7,T.MathUtils.clamp(p.z,-4,4));this.dirty=true}}
+ }
+ pointerUp(e){
+  if(!this.drag)return;e.stopPropagation();const {sq,moved}=this.drag;this.drag=null;
+  if(!moved)return;
+  this.point(e);const to=this.flatSquare();
+  if(e.type==='pointerup'&&to&&this.targets(sq).includes(to))this.play(sq,to,true);else this.drop();
+ }
+ drop(){if(this.selected){this.objects.get(this.selected)?.position.copy(place(this.selected));this.selected=null;this.dirty=true}}
+ clearGhost(){if(this.ghost){this.scene.remove(this.ghost);this.ghost.traverse(o=>o.material?.dispose());this.ghost=null}}
+ // Left alone, the table shows a move to try: a see-through piece keeps making it.
+ suggest(){
+  const move=new Game(saved).ai({level:2}).move,[from,to]=Object.entries(move)[0];
+  this.hint={from,to,t:0};this.clearGhost();
+  this.ghost=this.objects.get(from).clone();this.ghost.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.material.depthWrite=false;o.castShadow=false}});this.scene.add(this.ghost);
+ }
+ marks(){
+  const beat=this.motion?Math.sin(this.clock*4.5):0,put=(m,sq)=>{m.visible=!!sq;if(sq){const p=place(sq);m.position.x=p.x;m.position.z=p.z}};
+  const from=this.selected||this.hint?.from;put(this.fromMark,from);put(this.toMark,this.selected?null:this.hint?.to);
+  for(const m of [this.fromMark,this.toMark]){m.scale.setScalar(1+beat*.08);m.material.opacity=.75+beat*.25}
+  const list=this.selected?this.targets(this.selected):[];this.dots.forEach((d,i)=>{put(d,list[i]);d.scale.setScalar(this.objects.has(list[i])?2.4:1+beat*.1)});
+  const king=saved.check?Object.keys(saved.pieces).find(sq=>saved.pieces[sq]===(saved.turn==='white'?'K':'k')):null;put(this.checkMark,king);
+ }
+ resize(){const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight),aspect=w/h;this.renderer.setSize(w,h,false);this.camera.aspect=aspect;const fit=Math.max(1,1.25/aspect);this.camera.position.set(0,10.9*fit,13*fit);this.camera.lookAt(0,.25,0);this.camera.updateProjectionMatrix();this.dirty=true;}
+ setMotion(motion){this.motion=motion;this.last=performance.now();this.dirty=true;}
  frame(now){
-  if(!this.alive)return;const dt=Math.min(.1,(now-this.last)/1000);this.last=now;
-  if(this.motion){this.time+=dt;const interval=1.45,start=1.45;const elapsed=this.time-start;
-   if(elapsed>=0&&this.moveIndex<this.frames.length){
-    const m=this.frames[this.moveIndex],t=Math.max(0,Math.min(1,(elapsed-this.moveIndex*interval)/.86));
-    this.animateMove(m,t);this.dirty=true;
-    if(elapsed>=(this.moveIndex+1)*interval){this.setPosition(m);this.moveIndex++;this.host.dataset.move=String(this.moveIndex);if(this.moveIndex===this.frames.length)this.host.dataset.finished='checkmate';}
+  if(!this.alive)return;const dt=Math.min(.1,(now-this.last)/1000);this.last=now;this.clock+=dt;
+  if(this.tweens.length){
+   for(const w of [...this.tweens]){
+    w.t+=dt;if(w.t<0)continue;w.from||=w.obj.position.clone();const k=Math.min(1,w.t/w.time);
+    w.obj.position.lerpVectors(w.from,w.to,ease(k));w.obj.position.y+=Math.sin(Math.PI*k)*w.arc;
+    if(k===1){this.tweens.splice(this.tweens.indexOf(w),1);w.done?.()}
    }
+   this.dirty=true;
+  }else if(this.thinking>0){this.thinking-=dt;if(this.thinking<=0)this.reply();}
+  else if(saved.turn==='white'&&!saved.isFinished&&!this.selected){
+   this.idle+=dt;if(!this.hint&&this.idle>1.2){this.suggest();this.dirty=true}
+  }else if(saved.isFinished){this.overFor+=dt;if(this.overFor>12)this.newGame();}
+  if(this.hint&&this.ghost){
+   this.hint.t=this.motion?(this.hint.t+dt/1.7)%1:.6;const k=ease(Math.min(1,this.hint.t/.7));
+   this.ghost.position.lerpVectors(place(this.hint.from),place(this.hint.to),k);this.ghost.position.y+=Math.sin(Math.PI*k)*.9+.05;this.ghost.visible=this.hint.t<.9;this.dirty=true;
   }
-  if(this.dirty){this.renderer.render(this.scene,this.camera);this.dirty=false;}
+  if(this.selected&&this.motion)this.dirty=true;
+  if(this.dirty){this.marks();this.renderer.render(this.scene,this.camera);this.dirty=false;this.host.dataset.turn=saved.turn;this.host.dataset.fen=String(saved.fullMove);}
   this.raf=requestAnimationFrame(this.frame)
  }
- dispose(){this.alive=false;cancelAnimationFrame(this.raf);this.observer.disconnect();const geo=new Set(),mats=new Set(),maps=new Set();this.scene.traverse(o=>{if(o.geometry)geo.add(o.geometry);if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map)}});geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());maps.forEach(x=>x.dispose());this.environment?.dispose();this.renderer.dispose();this.renderer.domElement.remove();}
+ dispose(){
+  this.alive=false;cancelAnimationFrame(this.raf);this.observer.disconnect();this.clearGhost();
+  const el=this.renderer.domElement;el.removeEventListener('pointerdown',this.down);el.removeEventListener('pointermove',this.move);el.removeEventListener('pointerup',this.up);el.removeEventListener('pointercancel',this.up);
+  const geo=new Set(),mats=new Set([this.gold,this.silver]);this.scene.traverse(o=>{if(o.geometry)geo.add(o.geometry);if(o.material)mats.add(o.material)});geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());this.environment.dispose();this.boardMap.dispose();this.renderer.dispose();el.remove();
+ }
 }
