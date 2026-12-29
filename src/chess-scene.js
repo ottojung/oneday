@@ -46,11 +46,12 @@ export class ChessScene{
   this.scene.add(new T.HemisphereLight(0xffe4b9,0x6c3d32,2.1));const lamp=new T.DirectionalLight(0xffddaa,2.35);lamp.position.set(-4,12,6);lamp.castShadow=true;lamp.shadow.mapSize.set(1024,1024);Object.assign(lamp.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:24});lamp.shadow.normalBias=.025;this.scene.add(lamp);
   const side=new T.DirectionalLight(0xefbc8c,.7);side.position.set(7,4,-6);this.scene.add(side);
   const rim=mat(0x49291e),edge=mat(0xb08251);
+  const shadow=new T.Mesh(new T.PlaneGeometry(13,13),new T.ShadowMaterial({opacity:.27}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.145;shadow.receiveShadow=true;this.scene.add(shadow);
   mesh(new T.BoxGeometry(8.75,.27,8.75),rim,this.scene,0,0,0);mesh(new T.BoxGeometry(8.60,.065,8.60),edge,this.scene,0,.15,0);
   const light=new T.MeshStandardMaterial({map:woodTexture(true),roughness:.84}),dark=new T.MeshStandardMaterial({map:woodTexture(false),roughness:.84});
   const square=new T.BoxGeometry(1,.04,1);
   for(let r=0;r<8;r++)for(let f=0;f<8;f++)mesh(square,(f+r)%2?light:dark,this.scene,f-3.5,.18,3.5-r);
-  const ivory=mat(0xe7bf83),ebony=mat(0x382118);
+  const ivory=mat(0xd8af78),ebony=mat(0x3e281c);
   for(const p of this.pieces){const obj=piece(p.type,p.color==='w'?ivory:ebony);obj.position.copy(pos(p.file,p.rank));if(p.color==='b')obj.rotation.y=Math.PI;this.scene.add(obj);this.objects.set(p.id,obj);}
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.resize();this.frame=this.frame.bind(this);this.raf=requestAnimationFrame(this.frame);
  }
@@ -59,15 +60,22 @@ export class ChessScene{
  setPosition(frame){const current=new Map(frame.pieces.map(p=>[p.id,p]));for(const [id,obj] of this.objects){const p=current.get(id);obj.visible=!!p;if(p){obj.position.copy(pos(p.file,p.rank));obj.scale.setScalar(1)}}}
  reset(){this.setPosition({pieces:this.pieces});this.moveIndex=0;this.time=0;}
  animateMove(m,t){
-  const obj=this.objects.get(m.id),a=pos(...m.from),b=pos(...m.to);obj.position.lerpVectors(a,b,ease(t));obj.position.y+=Math.sin(Math.PI*t)*(m.knight?.90:.22);
-  if(m.capture){const target=this.objects.get(m.capture);const v=Math.max(0,(t-.60)/.40);target.scale.setScalar(1-v*.95);target.position.y=.2-v*.5;target.visible=v<.99;}
-  if(m.castle){const rook=this.objects.get(m.castle.id);const r=Math.max(0,(t-.18)/.82);rook.position.lerpVectors(pos(...m.castle.from),pos(...m.castle.to),ease(r));rook.position.y+=Math.sin(Math.PI*r)*.15;}
+  const obj=this.objects.get(m.id),a=pos(...m.from),b=pos(...m.to);
+  const travel=m.castle?Math.min(1,t/.54):m.capture?Math.min(1,t/.94):t;
+  obj.position.lerpVectors(a,b,ease(travel));obj.position.y+=Math.sin(Math.PI*travel)*(m.knight?1.2:.16);
+  if(m.capture){
+   const target=this.objects.get(m.capture),v=Math.max(0,Math.min(1,(t-.28)/.63)),origin=pos(...m.to),off=origin.clone();
+   off.x=origin.x<0?-5.6:5.6;off.z+=.35;target.position.lerpVectors(origin,off,ease(v));target.position.y+=Math.sin(Math.PI*v)*2.1;target.visible=v<.99;
+  }
+  if(m.castle){
+   const rook=this.objects.get(m.castle.id),r=Math.max(0,Math.min(1,(t-.46)/.54));rook.position.lerpVectors(pos(...m.castle.from),pos(...m.castle.to),ease(r));rook.position.y+=Math.sin(Math.PI*r)*1.35;
+  }
  }
  frame(now){
   if(!this.alive)return;const dt=Math.min(.1,(now-this.last)/1000);this.last=now;
   if(this.motion){this.time+=dt;const interval=1.45,start=1.45;const elapsed=this.time-start;
    if(elapsed>=0&&this.moveIndex<this.frames.length){
-    const m=this.frames[this.moveIndex],t=Math.max(0,Math.min(1,(elapsed-this.moveIndex*interval)/.72));
+    const m=this.frames[this.moveIndex],t=Math.max(0,Math.min(1,(elapsed-this.moveIndex*interval)/.86));
     this.animateMove(m,t);this.dirty=true;
     if(elapsed>=(this.moveIndex+1)*interval){this.setPosition(m);this.moveIndex++;this.host.dataset.move=String(this.moveIndex);if(this.moveIndex===this.frames.length)this.host.dataset.finished='checkmate';}
    }

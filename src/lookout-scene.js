@@ -16,20 +16,20 @@ export class LookoutScene{
  constructor(host,{image,motion}){
   this.host=host;this.motion=motion;this.yaw=TAU*.66;this.last=performance.now();this.alive=true;this.dirty=true;
   this.renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));this.renderer.domElement.style.visibility='hidden';host.appendChild(this.renderer.domElement);
-  this.scene=new T.Scene();this.scene.background=new T.Color(0x6dabe4);this.camera=new T.PerspectiveCamera(46,1,.1,220);this.scene.add(new T.HemisphereLight(0xffefce,0xa6b2c6,2.0));const sun=new T.DirectionalLight(0xffe3b0,2.15);sun.position.set(-5,9,7);this.scene.add(sun);
+  this.scene=new T.Scene();this.scene.background=new T.Color(0x6dabe4);this.camera=new T.PerspectiveCamera(58,1,.1,220);this.scene.add(new T.HemisphereLight(0xffefce,0xa6b2c6,2.0));const sun=new T.DirectionalLight(0xffe3b0,2.15);sun.position.set(-5,9,7);this.scene.add(sun);
   new T.TextureLoader().load(image,t=>{if(!this.alive){t.dispose();return}this.texture=t;t.colorSpace=T.SRGBColorSpace;t.wrapS=T.RepeatWrapping;t.anisotropy=4;
    // A true 360-degree cylindrical projection, not a horizontally sliding image.
    const pano=new T.Mesh(new T.CylinderGeometry(100,100,128,160,1,true),new T.MeshBasicMaterial({map:t,side:T.BackSide}));pano.position.y=-12;this.scene.add(pano);this.ready=true;this.dirty=true;},undefined,()=>{});
   const bronze=mat(0x453b35),gold=mat(0xbb9466),silver=mat(0x7e7765),ceiling=new T.MeshStandardMaterial({map:grain('#d1bb9c'),side:T.DoubleSide,roughness:1}),floor=new T.MeshStandardMaterial({map:grain('#8b7b6b'),side:T.DoubleSide,roughness:.94});
   // The radiating, outward-sloped window supports and curved rails are
   // independent of the city texture, so they cross it with real perspective.
-  disk(.2,6.55,1.92,ceiling,this.scene);disk(.2,5.35,-1.83,floor,this.scene);
-  ring(6.3,1.86,.09,silver,this.scene);ring(5.28,-1.74,.12,bronze,this.scene);ring(5.26,-1.57,.055,gold,this.scene);ring(5.34,-1.13,.065,bronze,this.scene);ring(5.34,-1.10,.022,gold,this.scene);
+  disk(.2,6.55,2.60,ceiling,this.scene);disk(.2,5.35,-2.55,floor,this.scene);
+  ring(6.3,2.54,.07,silver,this.scene);ring(5.28,-2.46,.09,bronze,this.scene);ring(5.26,-2.29,.045,gold,this.scene);ring(5.34,-1.94,.045,bronze,this.scene);ring(5.34,-1.90,.018,gold,this.scene);
   for(let i=0;i<16;i++){
    const a=i*TAU/16,c=Math.cos(a),s=Math.sin(a);
-   beam([5.28*c,-1.78,5.28*s],[6.34*c,1.9,6.34*s],.067,.145,bronze,this.scene);
-   beam([5.22*c,-1.76,5.22*s],[6.28*c,1.89,6.28*s],.025,.07,gold,this.scene);
-   beam([5.26*c,-1.75,5.26*s],[5.34*c,-1.12,5.34*s],.036,.036,silver,this.scene);
+   beam([5.28*c,-2.49,5.28*s],[6.34*c,2.59,6.34*s],.067,.145,bronze,this.scene);
+   beam([5.22*c,-2.47,5.22*s],[6.28*c,2.57,6.28*s],.025,.07,gold,this.scene);
+   beam([5.26*c,-2.45,5.26*s],[5.34*c,-1.91,5.34*s],.036,.036,silver,this.scene);
   }
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.resize();this.frame=this.frame.bind(this);this.raf=requestAnimationFrame(this.frame)
  }
