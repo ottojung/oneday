@@ -1,0 +1,7 @@
+s=open('render.py').read()
+s=s.replace("o=ms[i]&ms[j]","o=ms[i]&ms[j]&GR")
+s=s.replace("g=np.ones((n,3))","g=np.ones((n,3));GR=np.zeros_like(ms[0]);GR[int((UP-.04*F)/S):]=True")
+s=s.replace("np.eye(n)[i]*8","np.eye(n)[i]*2")
+s=s.replace("MultiBandBlender(0,5)","MultiBandBlender(0,7)")
+s=s.replace("cv2.imwrite(out+'.png',r)","print(np.round(g[:,1],2));cv2.imwrite(out+'.png',r)")
+open('render.py','w').write(s)
