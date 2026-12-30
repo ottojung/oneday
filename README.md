@@ -76,3 +76,7 @@ silent; `src/sea.js` makes the seawall's quiet water. A page's sound begins
 The painted table under the turning book is
 `public/scenes/desk.webp` (made with local Stable Diffusion).
 
+
+## Online
+Published by `.github/workflows/pages.yml` on every push to `main`:
+https://ottojung.github.io/oneday/
